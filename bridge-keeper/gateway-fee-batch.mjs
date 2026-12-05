@@ -17,7 +17,7 @@ export function buildGatewayFeeBatch({kind,direction,account,token,quantity,rout
  if(qty===0n||!(dxRoute?asset===dx:yTokens.has(asset)))throw Error('Asset unavailable');
  const chainId=parent?ARB:CURVE, currency=parent?'ETH':'CYD', treasury=parent?parentSafe:childSafe;
  if(!['supported','ready'].includes(capabilities?.[chainId]?.atomic?.status))throw Error('This wallet cannot batch on the source chain');
- if(route?.verified!==true||route.automaticDeliveryReady!==true||!Number.isSafeInteger(route.expiresAt)||route.expiresAt<=now||
+ if(route?.verified!==true||(route.automaticDeliveryReady!==true && !(direction==='withdraw'&&route.manualClaim===true&&quote?.keeper===0n))||!Number.isSafeInteger(route.expiresAt)||route.expiresAt<=now||
     route.kind!==kind||route.direction!==direction||address(route.account)!==from||address(route.token)!==asset||route.quantity!==qty||
     !quote||quote.currency!==currency||quote.chainId!==chainId||quote.protocol<=0n||!Number.isSafeInteger(quote.expiresAt)||quote.expiresAt<=now)
    throw Error('No verified paid route; no fee will be charged');
