@@ -19,7 +19,7 @@ export function buildGatewayFeeBatch({kind,direction,account,token,quantity,rout
  if(!['supported','ready'].includes(capabilities?.[chainId]?.atomic?.status))throw Error('This wallet cannot batch on the source chain');
  if(route?.verified!==true||(route.automaticDeliveryReady!==true && !(direction==='withdraw'&&route.manualClaim===true&&quote?.keeper===0n))||!Number.isSafeInteger(route.expiresAt)||route.expiresAt<=now||
     route.kind!==kind||route.direction!==direction||address(route.account)!==from||address(route.token)!==asset||route.quantity!==qty||
-    !quote||quote.currency!==currency||quote.chainId!==chainId||quote.protocol<=0n||!Number.isSafeInteger(quote.expiresAt)||quote.expiresAt<=now)
+    !quote||quote.currency!==currency||quote.chainId!==chainId||quote.protocol!==(parent?200000000000000n:30000000000000000000n)||!Number.isSafeInteger(quote.expiresAt)||quote.expiresAt<=now)
    throw Error('No verified paid route; no fee will be charged');
  const data=route.bridgeData;
  if(typeof data!=='string'||!/^0x[0-9a-f]{8}(?:[a-f0-9]{64}){3,32}$/i.test(data))throw Error('Invalid bridge calldata');

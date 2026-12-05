@@ -7,11 +7,11 @@ function f(kind,direction){
  return {kind,direction,account:a,token,quantity:10n, now:1,capabilities:{[chainId]:{atomic:{status:'supported'}}},
   route:{kind,direction,account:a,token,quantity:10n,expiresAt:2,verified:true,automaticDeliveryReady:true,keeperFunded:true,
    retryableBudget:4n,gasAllowance:0n,assetAllowance:0n,bridgeData,retryableFundingMode:'atomic-verified'},
-  quote:{currency:parent?'ETH':'CYD',chainId,protocol:3n,expiresAt:2,keeper:0n}};
+  quote:{currency:parent?'ETH':'CYD',chainId,protocol:parent?200000000000000n:30000000000000000000n,expiresAt:2,keeper:0n}};
 }
 for(const kind of ['cydx','yield'])for(const direction of ['deposit','withdraw'])test(kind+' '+direction+' batches the correct native fee and bridge call',()=>{
  const x=f(kind,direction), p=b(x), call=p.params[0];assert.equal(call.atomicRequired,true);assert.equal(call.from,a);
- assert.equal(p.currency,x.quote.currency);assert.equal(call.calls[0].value,'0x3');assert.equal(call.calls.at(-1).data,x.route.bridgeData);
+ assert.equal(p.currency,x.quote.currency);assert.equal(call.calls[0].value,'0x'+x.quote.protocol.toString(16));assert.equal(call.calls.at(-1).data,x.route.bridgeData);
  assert.equal(call.calls[0].to,direction==='deposit'?'0x47623c62f281807d615eeb4a2ceee9d97f9d3c49':'0xd4ccba698f6a668419c50e04827d26ddd1d67da0');
 });
 test('wrong recipient, unavailable modes and unverified routes are rejected',()=>{

@@ -6,7 +6,7 @@ function f({paused=false,code='0x',sourceCode='0x',funded=true}={}){
   if(m==='eth_chainId')return '0xa4b1'; if(m==='eth_getCode')return sourceCode;
   if(m==='eth_getBalance')return funded?'0xde0b6b3a7640000':'0x0';
   const sig=p[0].data.slice(0,10);
-  return ({'0x5c975abb':up(paused?1:0),'0xa66b327d':up(0),'0x313ce567':up(18),'0xfeaf968c':'0x'+[50,140000000000,999,999,50].map(w).join(''),
+  return ({'0x5c975abb':up(paused?1:0),'0xa66b327d':up(0),'0x313ce567':up(18),'0xe6aa216c':up(166000n*10n**18n),
     '0x70a08231':up(10n**25n),'0xdd62ed3e':up(0)})[sig];
  };
  const c=async(m,params)=>m==='eth_chainId'?'0x1ca5':m==='eth_gasPrice'?'0x2ba7def3000':
@@ -15,7 +15,7 @@ function f({paused=false,code='0x',sourceCode='0x',funded=true}={}){
 }
 test('ETH fee and CurveYield gas budget stay separate, with original recipient on the native ticket',async()=>{
  const res=await q(f());
- assert.equal(res.fee.asset,'ETH');assert.equal(res.delivery.refund,a);assert.equal(res.delivery.sender,a);assert.equal(res.fee.keeper,'0');
+ assert.equal(res.fee.asset,'ETH');assert.equal(res.fee.protocol,'200000000000000');assert.equal(res.delivery.refund,a);assert.equal(res.delivery.sender,a);assert.equal(res.fee.keeper,'0');
  assert.equal(res.delivery.method,'explicit-unaliased-retryable');assert(BigInt(res.delivery.limit)>21000n);
 });
 test('unavailable, disabled and insufficient funds fail closed',async()=>{

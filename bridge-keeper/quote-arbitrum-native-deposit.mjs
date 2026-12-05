@@ -1,7 +1,7 @@
 import {priceBridgeProtocolFee} from './fee-pricing.mjs';
 const A='0xde4d823525352007e64b9388d4b88bc1cfbba8bc', T='0xcd01ee483a91177dfd70e4feea4f9dfe150f3078';
 const NODE='0x00000000000000000000000000000000000000c8';
-const ETH_USD='0x639Fe6ab55C921f74e7fac1ee960C0B6293ba612';
+const FLAT_PROTOCOL_ETH=200000000000000n;
 const addr=x=>typeof x==='string'&&/^0x[0-9a-f]{40}$/i.test(x)&&!/^0x0{40}$/i.test(x);
 const qty=x=>typeof x==='string'&&/^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/i.test(x)?BigInt(x):null;
 const word=x=>x.toString(16).padStart(64,'0'), aw=x=>x.toLowerCase().slice(2).padStart(64,'0');
@@ -10,17 +10,17 @@ const max=(1n<<256n)-1n;
 export async function quoteArbitrumCydDeposit({account,amount,parent,child,now=Date.now(),enabled=false}={}){
  if(!enabled||!addr(account)||typeof amount!=='string'||!(/^[1-9][0-9]{0,76}$/).test(amount))throw Error('Deposit fee batching unavailable');
  const n=BigInt(amount), at=(rpc,to,data)=>rpc('eth_call',[{to,data},'latest']);
- const [pc,cc,paused,submission,decimals,price,round,b,a,eth,recipientCode,sourceCode]=await Promise.all([
+ const [pc,cc,paused,submission,decimals,price,b,a,eth,recipientCode,sourceCode]=await Promise.all([
  parent('eth_chainId'),child('eth_chainId'),at(parent,A,'0x5c975abb'),
  at(parent,A,'0xa66b327d'+word(0n)+word(0n)),at(parent,T,'0x313ce567'),child('eth_gasPrice'),
- at(parent,ETH_USD,'0xfeaf968c'),at(parent,T,'0x70a08231'+aw(account)),
+ at(parent,T,'0x70a08231'+aw(account)),
  at(parent,T,'0xdd62ed3e'+aw(account)+aw(A)),parent('eth_getBalance',[account,'pending']),child('eth_getCode',[account,'latest']),parent('eth_getCode',[account,'latest'])
  ]);
  if(pc!=='0xa4b1'||cc!=='0x1ca5'||words(paused)[0]!==0n||words(submission)[0]!==0n||words(decimals)[0]!==18n||
  recipientCode!=='0x'||(sourceCode!=='0x'&&!/^0xef0100[0-9a-f]{40}$/i.test(sourceCode??'')))throw Error('Canonical native deposit route unavailable');
- const gp=qty(price), nativeBal=qty(eth), rd=words(round);
- if(!gp||nativeBal===null||rd.length!==5||rd[1]>=2n**255n)throw Error('Fee quote unavailable');
- const fee=priceBridgeProtocolFee({sourceChainId:pc,ethUsd8:rd[1],ethUpdatedAt:Number(rd[3]),ethRound:rd[0],ethAnsweredInRound:rd[4],now:Math.floor(now/1000)});
+ const gp=qty(price), nativeBal=qty(eth);
+ if(!gp||nativeBal===null)throw Error('Fee quote unavailable');
+ const fee={amount:FLAT_PROTOCOL_ETH};
  const reserve=(n+gp*1000000n); if(reserve>max)throw Error('Deposit amount out of range');
  const estimate='0xc3dc5879'+[aw(account),word(reserve),aw(account),word(n),aw(account),aw(account),word(224n),word(0n)].join('');
  const g=qty(await child('eth_estimateGas',[{from:account,to:NODE,data:estimate}]));
