@@ -98,3 +98,21 @@ test('source-backed documentation survives a restart and does not answer passing
     assert.match(k.calls[0].body.text,/docs\.curveyield\.com\/curveyield-markets\/market-creator-fees/);
   }finally{k.db.close()}
 });
+test('real direct social replies still work after the one-time intro window',async()=>{
+  const k=f({schedule:true});try{
+    const oldBotMessage={from:{id:Number(bot),is_bot:true},date:k.now()-7200,message_id:14};
+    assert.equal(await k.open().observe(k.msg('hey welcome',19,20,{reply_to_message:oldBotMessage})),true);
+    assert.equal(k.calls.length,1);
+    assert.match(k.calls[0].body.text,/I’m here/);
+    assert.equal(k.calls[0].body.reply_parameters.message_id,19);
+    assert.equal(k.alarms.length,0);
+    assert.equal(await k.open().observe(k.msg('hey welcome',20,22)),false);
+    assert.equal(await k.open().observe(k.msg('hey welcome',21,22,{reply_to_message:{from:{id:3}}})),false);
+  }finally{k.db.close()}
+});
+test('direct unknown questions get an honest fallback, never an invented protocol fact',async()=>{
+  const k=f({schedule:true});try{
+    assert.equal(await k.open().observe(k.msg('@YABADABOBOT What is live APY today?',19,20)),true);
+    assert.match(k.calls[0].body.text,/don’t have a verified answer/);
+  }finally{k.db.close()}
+});

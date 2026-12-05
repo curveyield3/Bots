@@ -28,12 +28,20 @@ export function communityQuestion(update,{group,bot,now}){
   if(!text||/^(?:[>/"“‘]|https?:)/iu.test(text)||/\b(?:scam|phishing|hack(?:ed)?|seed phrase|private key|send me|dm me|test(?:ing)?|pretend|quote)\b/iu.test(text)||
      /@[a-z0-9_]+/iu.test(text.replace(/@yabadabobot\b/giu,'')))return null;
   const direct=/@yabadabobot\b/iu.test(text)||String(m.reply_to_message?.from?.id)===bot;
-  const matched=answers.findIndex(([q])=>q.test(text));
+  const wantsLive=/\b(?:live|current|today|right now|latest)\b/iu.test(text)&&/\b(?:apy|apr|tvl|price|fee|yield|rate)\b/iu.test(text);
+  const matched=wantsLive?-1:answers.findIndex(([q])=>q.test(text));
   const question= /[?]\s*$/u.test(text)||/^(?:what|where|how|why|can you|could you|please explain|tell me about)\b/iu.test(text);
   const docs=matched<0&&(direct||question)?publicKnowledgeAnswer(text):null;
-  if(matched<0&&!docs)return null;
+  const addressed=text.replace(/@yabadabobot\b/giu,'').trim();
+  const greeting=/^(?:hi|hey|hello|gm|good (?:morning|evening)|you there|welcome|hey there)\b/iu.test(addressed);
+  const thanks=/^(?:thanks|thank you|ty|much appreciated|glad you’re here|glad you're here)\b/iu.test(addressed);
+  const fallback=direct&&matched<0&&!docs?thanks?
+    {id:2001,copy:'Anytime. 🤖'}:greeting||!addressed?
+    {id:2000,copy:'Hey, I’m here! 🤖 What brought you to CurveYield?'}:
+    {id:2002,copy:question?'I’m here. I don’t have a verified answer to that one yet. The docs are a good place to check: https://docs.curveyield.com/.':'I’m here! 🤖 What would you like to talk about?'}:null;
+  if(matched<0&&!docs&&!fallback)return null;
   return {message:m.message_id,actor:m.from.id,topic:positive(m.message_thread_id)?m.message_thread_id:0,
-    answer:docs?1000+docs.id:matched,copy:docs?.text??answers[matched][1],direct};
+    answer:docs?1000+docs.id:fallback?.id??matched,copy:docs?.text??fallback?.copy??answers[matched][1],direct};
 }
 export class CommunityFAQ {
   constructor(storage,{group,bot,clock,call,allowed,delay=()=>300+Math.floor(Math.random()*181),schedule=true}){
@@ -44,7 +52,7 @@ export class CommunityFAQ {
   }
   async observe(update){
     const now=this.clock(), m=update?.message;
-    if(this.schedule&&this.#cancelAnswered(m,now))return false;
+    if(this.schedule)this.#cancelAnswered(m,now);
     const q=communityQuestion(update,{group:this.group,bot:this.bot,now});
     if(!q)return false;
     if(this.schedule&&!q.direct){
