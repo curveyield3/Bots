@@ -34,11 +34,11 @@ export function makeCleanupTransport(call, timeoutMs=5000) {
   };
 }
 
-export async function runGuardAlarm(store,{group,clock,transport,limit=12}) {
+export async function runGuardAlarm(store,{group,clock,transport,flow,limit=12}) {
   const budget=Math.max(1,Math.min(12,Number.isInteger(limit)?limit:12));
   store.prune(clock());
   for(let i=0;i<budget;i++){
-    const now=clock(), row=store.claim(now,!!transport);
+    const now=clock(), row=store.claim(now,!!transport,!!flow);
     if(!row)break;
     const {payload,lease,id}=row;
     let decision;
@@ -50,11 +50,14 @@ export async function runGuardAlarm(store,{group,clock,transport,limit=12}) {
           decision={kind:result==='ignored'?'blocked':'done'};
         } catch { decision={kind:'retry'}; }
       }
+    } else if(payload.type==='telegram-update') {
+      try { decision=await flow(payload.event); }
+      catch { decision={kind:'retry'}; }
     } else {
       try { decision=await transport(payload.job,group); }
       catch { decision={kind:'retry'}; }
     }
     store.settle(id,lease,clock(),decision);
   }
-  return store.nextWake(!!transport);
+  return store.nextWake(!!transport,!!flow);
 }

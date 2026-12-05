@@ -1,14 +1,13 @@
-# Guard intake, outbox and cleanup alarm
+# Guard fixture: intake through CAPTCHA cleanup
 
-This checkpoint is shadow-only; it is not a deployed bot.
+This checkpoint is shadow-only. It does not connect to the public Telegram API or change live group permissions.
 
-- Telegram updates are authenticated and restricted to one configured supergroup. Normalized direct-join, departure and scoped private verification events enter a SQLite Durable Object outbox.
-- Update receipts and jobs commit together. Challenge changes and cleanup actions also commit together.
-- The alarm processes expiration and can drain exact-message deletions against an explicitly enabled **test service binding**. No production Telegram transport exists here. Separate restriction, admission and removal jobs remain held. If the worker restarts, deletion can be retried after a short lease; successfully deleted or already absent messages are terminal. Rate limits delay only the affected job. Delivery is retryable and idempotent by message target, not exactly-once remote delivery.
-- Queue and receipt retention is bounded. Terminal jobs discard their payload. The per-group next due alarm also handles retention; no idle polling runs.
+- Authenticated intake accepts normalized updates for one configured supergroup. Update receipts and outbox work commit together in a SQLite Durable Object.
+- With an explicitly enabled fixture service, direct joins receive a group verification link. Only the intended member can open the private prompt. The server records which choice is correct and accepts answers only from that member and the exact private message it issued.
+- The fixture records both message IDs. Passing, failing, expiry and leaving enqueue deletion independently. Cleanup respects retry timing, durable job leases and bounded retention. Restore/rejoin actions remain held; the fixture confirms the queued intent, not a real permission change.
+- The arithmetic challenge tests the plumbing. It is not a production-strength anti-bot claim. The test service needs idempotent prompt receipts. Telegram's real send API cannot be assumed to offer exactly-once delivery; production needs an explicit ambiguity/reconciliation policy.
+- The next implementation gate is execution of held intents against fixtures with fresh role checks and restriction ownership checks. Projection into a live group is separate.
 
-The next stage is a server-side challenge executor: group- and actor-bound enrollment, private prompt generation and answer checking, recorded Telegram message IDs, and fixture tests covering join through cleanup. Only after that should separate enforcement operation handlers be integrated, with rights and restriction ownership checks.
+Offline verification: `node --test guard.test.mjs guard-flow.test.mjs`. This runs the policy, ingress, cleanup and end-to-end fixture suite.
 
-Offline verification: `node --test guard.test.mjs guard-cleanup.test.mjs` (includes the ingress/outbox tests). This uses Node SQLite and fixtures, no real Telegram requests.
-
-API references: [Telegram webhook](https://core.telegram.org/bots/api#setwebhook), [Telegram deleteMessage](https://core.telegram.org/bots/api#deletemessage), [Durable Object alarms](https://developers.cloudflare.com/durable-objects/api/alarms/).
+See [UPSTREAM.md](UPSTREAM.md) for Marie and JoinCaptchaBot attribution. API references: [Telegram](https://core.telegram.org/bots/api), [Cloudflare alarms](https://developers.cloudflare.com/durable-objects/api/alarms/).

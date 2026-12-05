@@ -14,17 +14,19 @@ export class GuardStore {
       for(const [name,type] of columns)if(!have.has(name))this.sql.exec('ALTER TABLE '+table+' ADD COLUMN '+name+' '+type);
     };
     extend('work',[['created','INTEGER'],['lane','TEXT'],['lease','TEXT'],['attempts','INTEGER NOT NULL DEFAULT 0']]);
-    extend('challenge',[['expires','INTEGER']]);
+    extend('challenge',[['expires','INTEGER'],['group_id','TEXT'],['user_id','TEXT'],['joined','INTEGER']]);
     this.sql.exec("UPDATE work SET created=due WHERE created IS NULL");
-    this.sql.exec("UPDATE work SET lane=CASE WHEN id LIKE 'expire:%' THEN 'expiry' WHEN id LIKE 'action:%:delete-message:%' THEN 'cleanup' ELSE 'held' END WHERE lane IS NULL");
+    this.sql.exec("UPDATE work SET lane=CASE WHEN id LIKE 'telegram:%' THEN 'flow' WHEN id LIKE 'expire:%' THEN 'expiry' WHEN id LIKE 'action:%:delete-message:%' THEN 'cleanup' ELSE 'held' END WHERE lane IS NULL");
     this.sql.exec("UPDATE challenge SET expires=CAST(json_extract(payload,'$.expiresAt') AS INTEGER)+? WHERE expires IS NULL",KEEP);
     this.sql.exec('CREATE INDEX IF NOT EXISTS guard_runnable ON work(lane,state,due,id)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS guard_work_age ON work(created)');
+    this.sql.exec("UPDATE work SET lane='flow' WHERE lane='held' AND id LIKE 'telegram:%'");
+    this.sql.exec('CREATE INDEX IF NOT EXISTS guard_challenge_member ON challenge(group_id,user_id,joined DESC)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS guard_challenge_age ON challenge(expires)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS guard_receipt_age ON receipt(expires)');
   }
   #add(id,due,payload) {
-    const lane=payload.type==='expiry'?'expiry':payload.job?.action==='delete-message'?'cleanup':'held';
+    const lane=payload.type==='telegram-update'?'flow':payload.type==='expiry'?'expiry':payload.job?.action==='delete-message'?'cleanup':'held';
     this.sql.exec('INSERT OR IGNORE INTO work (id,due,payload,created,lane) VALUES (?,?,?,?,?)',id,due,JSON.stringify(payload),due,lane);
   }
   ingest(event,now) {
@@ -37,12 +39,17 @@ export class GuardStore {
   }
   enroll(state) {
     return this.storage.transactionSync(()=>{
-      const result=this.sql.exec('INSERT OR IGNORE INTO challenge (token,payload,expires) VALUES (?,?,?)',state.token,JSON.stringify(state),state.expiresAt+KEEP);
+      const result=this.sql.exec('INSERT OR IGNORE INTO challenge (token,payload,expires,group_id,user_id,joined) VALUES (?,?,?,?,?,?)',state.token,JSON.stringify(state),state.expiresAt+KEEP,state.group,state.user,state.joinedAt??state.startedAt);
       if(result.rowsWritten!==1)return false;
       this.#add('expire:'+state.token,state.expiresAt,{type:'expiry',event:{
         token:state.token,group:state.group,user:state.user,kind:'expire',now:state.expiresAt}});
       return true;
     });
+  }
+  memberChallenge(group,user) {
+    const row=this.sql.exec('SELECT payload FROM challenge WHERE group_id=? AND user_id=? ORDER BY joined DESC,rowid DESC LIMIT 1',
+      group,user).toArray()[0];
+    return row?JSON.parse(row.payload):null;
   }
   apply(event,eventId) {
     return this.storage.transactionSync(()=>{
@@ -54,6 +61,7 @@ export class GuardStore {
       const previous=JSON.parse(row.payload), out=transition(previous,event);
       if(out.state===previous&&out.jobs.length===0)return 'ignored';
       this.sql.exec('INSERT INTO receipt VALUES (?,?)',receipt,event.now+2*MAX_AGE);
+      if(out.state.status!=='pending'&&out.state!==previous)delete out.state.puzzle;
       this.sql.exec('UPDATE challenge SET payload=? WHERE token=?',JSON.stringify(out.state),event.token);
       for(const job of out.jobs)this.#add('action:'+job.id,event.now,{type:'telegram-action',job});
       if(out.state.status!=='pending')this.done('expire:'+event.token);
@@ -68,10 +76,12 @@ export class GuardStore {
   done(id) {
     this.sql.exec("UPDATE work SET state='done',lease=NULL,payload='{}' WHERE id=?",id);
   }
-  #scope(cleanup) {return cleanup?"lane IN ('expiry','cleanup')":"lane='expiry'";}
-  claim(now,cleanup=false) {
+  #scope(cleanup,flow) {
+    return "lane IN ('expiry'"+(cleanup?",'cleanup'":"")+(flow?",'flow'":"")+")";
+  }
+  claim(now,cleanup=false,flow=false) {
     return this.storage.transactionSync(()=>{
-      const filter=this.#scope(cleanup);
+      const filter=this.#scope(cleanup,flow);
       // A process may have stopped after leasing but before recording the result.
       // Only expiry and idempotent deletes are claimable by this runner.
       this.sql.exec("UPDATE work SET state='blocked',lease=NULL,payload='{}' WHERE "+filter+
@@ -107,9 +117,9 @@ export class GuardStore {
       this.sql.exec("DELETE FROM work WHERE created<=? AND (state!='leased' OR due<=?)",now-KEEP,now);
     });
   }
-  nextWake(cleanup=false) {
+  nextWake(cleanup=false,flow=false) {
     const r=this.sql.exec("SELECT MIN(value) AS next FROM ("+
-      "SELECT MIN(due) AS value FROM work WHERE "+this.#scope(cleanup)+" AND state IN ('queued','leased') "+
+      "SELECT MIN(due) AS value FROM work WHERE "+this.#scope(cleanup,flow)+" AND state IN ('queued','leased') "+
       "UNION ALL SELECT MIN(CASE WHEN state='leased' THEN MAX(created+?,due) ELSE created+? END) FROM work "+
       "UNION ALL SELECT MIN(expires) FROM receipt UNION ALL SELECT MIN(expires) FROM challenge)",KEEP,KEEP).toArray()[0];
     return r?.next??null;
