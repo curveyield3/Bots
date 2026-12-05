@@ -1,0 +1,593 @@
+{
+  "schema_version": 1,
+  "effective_date_basis": "Public documentation snapshot captured 2026-12-05 UTC; not a contract activation or on-chain verification date.",
+  "index": "https://docs.curveyield.com/llms.txt",
+  "sources": [
+    {
+      "source_id": "docs:boosthub",
+      "title": "BoostHub",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:dc00d8e7b3ea9c5e21a84a37f931c091480f81f274d8b3014059b99ae4267950",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/boosthub.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:boosthub/compounding-and-supported-vault-shares",
+      "title": "Compounding and supported vault shares",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:a3e78c2b68f38a6440b9beeb98fb4fc665107febb41d365988d2cea6ffb02b5e",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/boosthub/compounding-and-supported-vault-shares.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:boosthub/five-ways-boosthub-increases-yield",
+      "title": "How BoostHub Increases Yield",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:81a5c78e659f2e002f679f15334e60b26d31b09d9147ed7b0ad54d48db6fd682",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/boosthub/five-ways-boosthub-increases-yield.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-chain",
+      "title": "CurveYield Chain",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:f521caff1514012aa0c94fcfd1d3d023ef38e03529df525b265ede0970e22ad4",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-chain.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-chain/bridging-assets-to-and-from-curveyield-chain",
+      "title": "Bridging assets to and from CurveYield Chain",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:b1a5bf1ef2404c0d12618b909608e1f9941ab88813ddaaaca98a9654a5a57a06",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-chain/bridging-assets-to-and-from-curveyield-chain.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-chain/cyd-wcyd-and-transaction-fees",
+      "title": "CYD, wCYD and transaction fees",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:c9832183b0cf133954425ad42404c4d803f4cf0e0999548af33a55c349991b82",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-chain/cyd-wcyd-and-transaction-fees.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-chain/reading-the-explorer-and-contract-registry",
+      "title": "Reading the explorer and contract registry",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:5257d244c009e8d19090810a03a5a5b05d05bd3b8d49b24b63b762e3302bb8d1",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-chain/reading-the-explorer-and-contract-registry.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-chain/technical-reference-execution-and-settlement",
+      "title": "Technical reference: execution and settlement",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:b52cb42c155c94bafe96c2e83b97c3589184d3c9835cc04f84497d35909a445f",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-chain/technical-reference-execution-and-settlement.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-dex",
+      "title": "CurveYield DEX",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:cc9e3849d4d30a5c2d5e34eb772774adc0716865840f78711bf42f528376627e",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-dex.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-dex/dex-architecture",
+      "title": "DEX architecture",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:99aad24361e0a490e78c94dcf99335fd49f4c6c8a07d2ee25d125f06191d2990",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-dex/dex-architecture.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-dex/mev-protection-and-dynamic-fees",
+      "title": "MEV protection and dynamic fees",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:c4c641feb6d51194032e7ce1b28aed4bd2b29efbdac8336c13e7c5e032ff43c1",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-dex/mev-protection-and-dynamic-fees.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-dex/partner-pools-and-incentives",
+      "title": "Partner pools and incentives",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:fdce77de50aa4605d187339bb3b0a747748e48b340bd648acbf59249888d286b",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-dex/partner-pools-and-incentives.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-dex/pool-types-and-rate-providers",
+      "title": "Pool types and rate providers",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:4f1fe0e7887b3328c75a65a3546d468d8c079dd9a3066db750af1ba6b0740074",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-dex/pool-types-and-rate-providers.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-dex/reclamm-pools",
+      "title": "ReClamm pools",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:1b42189dccf643526ee0ca83c8185a4bc0798e0f962487c885a59b5889d1b9df",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-dex/reclamm-pools.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-dex/stable-pools-and-stablesurge",
+      "title": "Stable pools and StableSurge",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:3aa31dee1b3b3166745f6dc49162eb23947a51a0f00dc348e884782ad5753ada",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-dex/stable-pools-and-stablesurge.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-dex/technical-reference-hooks-and-deployments",
+      "title": "Technical reference: hooks and deployments",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:cf71f5ca62f79a7b42d9715debd486e22b9488f33b53ff8e721e95f424183f93",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-dex/technical-reference-hooks-and-deployments.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-dex/weighted-pools",
+      "title": "Weighted pools",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:0d726cdcf3a7ebfd22712c69c10c8b111377ac895b5c04d887e0a0e5115bc504",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-dex/weighted-pools.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-dex/yield-bearing-liquidity",
+      "title": "Yield-bearing liquidity",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:fce20ef46472c07c69dcce4aaa5a00a47416577832ecddbfca0c2724f406b781",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-dex/yield-bearing-liquidity.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-documentation",
+      "title": "CurveYield Documentation",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:80251a9bfd0bc0234c4532d1497103a2e8e753c009158582c37d606ae0ee4d8d",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-documentation.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-markets",
+      "title": "CurveYield Markets",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:98d4a72b9505b811adb91bcc9672d4f5a906178f404da6457802ccf4753cd057",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-markets.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-markets/create-an-isolated-lending-market",
+      "title": "Create an isolated lending market",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:c85f5008cb9b6f3354f5fbf222b40cd5e1bddc8dea9758e148e885bba87d65c0",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-markets/create-an-isolated-lending-market.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-markets/market-creator-fees",
+      "title": "Market creator fees",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:bd98b0819430af9e3d9cb6f5e8bf71e18785aa42b82a33fb9364cabfad4782b7",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-markets/market-creator-fees.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-markets/technical-reference-customizable-omni-interest-rate-models",
+      "title": "Technical reference: customizable Omni interest-rate models",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:a35604ed4040228cf3d3d8962378b38ef14a770b50b94ba7c9b324befb8a1b9d",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-markets/technical-reference-customizable-omni-interest-rate-models.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-vlsdt",
+      "title": "CurveYield vlSDT",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:7a5fe0a61e0c973b887d24be609ce3b64a680dc5f8670724c1219f322e6617ba",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-vlsdt.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-vlsdt/deposits-staking-and-exits",
+      "title": "How yield is generated",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:08973de25570c8b3bd34ab600a4baed176aa30666c76514a546f76d264efd7a7",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-vlsdt/deposits-staking-and-exits.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:curveyield-vlsdt/rewards-liquidity-and-risks",
+      "title": "Claiming vs. compounding",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:4978a12d756a1367152d35b8d6750e5fb82848dbd65ec1d0e7d457a5dde1cfe4",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/curveyield-vlsdt/rewards-liquidity-and-risks.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:cyd",
+      "title": "CYD",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:fdb345dca0d051c6875dfb986bebf2fff4613385d1c47197ab9d75b35962cba7",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/cyd.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:cydx",
+      "title": "CYDx",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:bb03a3cd41503267980dccc4b38b47dbc22e1ff23827eff37eed0cfcf19a79b5",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/cydx.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:cydx/deposits-rewards-and-share-value",
+      "title": "Deposits, rewards and share value",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:8b6206379d2469131051b638663e45f4cc4d27e402f20b2d81811081927c3ba5",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/cydx/deposits-rewards-and-share-value.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:cydx/freezer-burner-and-balance-reporting",
+      "title": "Freezer, Burner and balance reporting",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:546db13833fbb7a5117ac40e2b49e09381f438b426213deee34654e5c811d0ac",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/cydx/freezer-burner-and-balance-reporting.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:governance",
+      "title": "Governance",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:ea77c1c372b7ec80d0497d1f5cd022ddaf493a903b1ba420378e3e23ca8d34e6",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/governance.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:governance/technical-reference-checking-permissions",
+      "title": "Technical reference: checking permissions",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:9c97b35a505cf2a2a40de4032c357dd40845bfcd40d09e127bc0b9cc7d2d8148",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/governance/technical-reference-checking-permissions.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:omni-vaults",
+      "title": "CurveYield Omni Vaults",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:a2b8933c8972340b340e0180c0b3d64fa1c80217015e9e5dccbad7d0eed269c5",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/omni-vaults.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:omni-vaults/build-a-vault-without-code",
+      "title": "Build a vault without code",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:92693225f789f6926b8cebc7103d48099a8cb36e264d80ab4f245c809e969c61",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/omni-vaults/build-a-vault-without-code.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:omni-vaults/external-lending-and-strategy-integrations",
+      "title": "External lending and strategy integrations",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:50066da7c07a085599bf04cae1c5e3a03bc65f33551329e18cb0b4498e4f1e62",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/omni-vaults/external-lending-and-strategy-integrations.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:omni-vaults/find-and-connect-opportunities",
+      "title": "Find and connect opportunities",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:fbb12c6543d3fa66fcb628f1fa11b2b76f461ccdecc922de97c81ecb5f33c6d1",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/omni-vaults/find-and-connect-opportunities.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:omni-vaults/technical-reference-the-omni-adapter-and-allocation-limits",
+      "title": "Technical reference: the Omni Adapter and allocation limits",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:4d3fef8eed1b0b993aca7f9f9c229016b7095b434d0d1b7b2485d3d4299616fc",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/omni-vaults/technical-reference-the-omni-adapter-and-allocation-limits.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:safety",
+      "title": "CurveYield Security",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:13ffb9180aea8e9d8ab1cad4e10116858062bc0be1df88862f30f74a34803188",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/safety.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:safety/audit-integrity-verification",
+      "title": "Audit Integrity & Verification",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:6f56c3fe2dec671250f843b38c172c10eafc1a7094d3e4ba0619324be6dd14b7",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/safety/audit-integrity-verification.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:safety/build-fork-simulation-findings-validation",
+      "title": "Build, Fork Simulation & Findings Validation",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:c15634dbfc6d18f3a28a5970f248e2b5e5f5bfabd5d4592b91aff4733b717d93",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/safety/build-fork-simulation-findings-validation.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:safety/overview",
+      "title": "CurveYield Security Overview",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:ce622d98b60ccc84fa3127178a574ce0a123bdde0a23ff2b043dd25ef13155ff",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/safety/overview.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:safety/remediation-security-verdict-reporting",
+      "title": "Remediation, Audit Outcome & Reporting",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:a470ddb34a756aeb739e5d197d219f72b7ff80018ef174ccfb7c3f7c48d12850",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/safety/remediation-security-verdict-reporting.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:safety/scope-threat-modeling-code-review",
+      "title": "Scope, Threat Modeling & Code Review",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:7dfd6851730bfce25803ef3e6516c996efec54e2138a9e07713e74695cef2785",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/safety/scope-threat-modeling-code-review.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:yield-vaults",
+      "title": "Yield Vaults",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:8e23c1810e3bf064e5b4031abbf8e68a69ad36cc48d400c7a801e2befc45b8c1",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/yield-vaults.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:yield-vaults/convex-cvxcrv-vault",
+      "title": "Convex cvxCRV vault",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:b105110a8a05b0cd5dcbfd334a46979d25c1a08ef41e22fc5c22ec823668fc75",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/yield-vaults/convex-cvxcrv-vault.md",
+      "observed_last_modified": null
+    },
+    {
+      "source_id": "docs:yield-vaults/technical-reference-yearn-v3-and-ipor-fusion",
+      "title": "Technical reference: Yearn V3 and IPOR Fusion",
+      "source_type": "curveyield_public_gitbook",
+      "version": "sha256:08a439e649b19c896deba8da35a8452a27e2568ab08e8ad110bf22df826e547c",
+      "effective_date": "2026-12-05",
+      "status": "CURRENT",
+      "location": "https://docs.curveyield.com/yield-vaults/technical-reference-yearn-v3-and-ipor-fusion.md",
+      "observed_last_modified": null
+    }
+  ],
+  "held_not_indexed": [
+    {
+      "location": "https://docs.curveyield.com/architecture/credit-layer.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/architecture/cross-chain-layer.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/architecture/governance-and-automation.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/architecture/liquidity-layer.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/architecture/system-architecture.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/architecture/vault-layer.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/boosthub/yield-enhancing-tokens.md",
+      "reason": "Deprecated product class excluded from current answers."
+    },
+    {
+      "location": "https://docs.curveyield.com/boosthub/yield-looping-coming-soon.md",
+      "reason": "Roadmap; not evidence of production availability."
+    },
+    {
+      "location": "https://docs.curveyield.com/boosthub/yield-looping-what-the-protections-do.md",
+      "reason": "Related roadmap content; release status not yet verified."
+    },
+    {
+      "location": "https://docs.curveyield.com/curveyield-chain/curveyield-perps.md",
+      "reason": "Planned market; not evidence of live availability."
+    },
+    {
+      "location": "https://docs.curveyield.com/curveyield-dex-1/curveyield-summary.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/curveyield-dex-1/protocol-overview.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/curveyield-dex-1/proven-primitives.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/curveyield-dex-1/why-curveyield.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/cydx/bridging-cydx-shares.md",
+      "reason": "Chain-by-chain token types must be reconciled before use."
+    },
+    {
+      "location": "https://docs.curveyield.com/cydx/fraxtal-routes-and-fees.md",
+      "reason": "Hold until rates and deployment references are reconciled."
+    },
+    {
+      "location": "https://docs.curveyield.com/cydx/technical-reference-layerzero-verification-and-rates.md",
+      "reason": "Hold for verified current routes and deployment version."
+    },
+    {
+      "location": "https://docs.curveyield.com/deployment-and-risk-reference.md",
+      "reason": "Legacy navigation reference excluded per project direction."
+    },
+    {
+      "location": "https://docs.curveyield.com/economics/revenue-and-tokenomics.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/products/curveyield-dex.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/products/curveyield-pools.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/products/cyusd-and-credit-systems.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/products/partner-liquidity-services.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/products/product-archive.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/products/protocol-owned-liquidity.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/products/stakedao-boosthub.md",
+      "reason": "Noncurrent duplicate of the dedicated BoostHub section."
+    },
+    {
+      "location": "https://docs.curveyield.com/products/yield-vaults.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/reference/contracts.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/reference/product-status.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/reference/risks.md",
+      "reason": "Outside the initial canonical product sections; may duplicate a newer public page."
+    },
+    {
+      "location": "https://docs.curveyield.com/yield-vaults/katana-vaults-cyavkat-and-cyvbwbtc.md",
+      "reason": "Needs confirmation of current vault versions before use."
+    }
+  ]
+}

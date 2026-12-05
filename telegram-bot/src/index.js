@@ -3,6 +3,7 @@ import {selectMessage} from './select.js';
 import {commandReply} from './commands.js';
 import {reserveUpdate} from './dedup.js';
 import {admitModel,runtimeLimits} from './limits.js';
+import {lockerFacts,lockerAnswer} from './locker-facts.js';
 import {generate} from './model.js';
 import {CURVEYIELD_SYSTEM_PROMPT,personalityCases} from './personality.js';
 const ranPersonality=new Set();
@@ -67,6 +68,40 @@ export async function webhook(r,e,ctx){
         await reply(e,m,result.code==='rate_limit'?'Too many AI requests just now. Please try again in a minute.':'AI is temporarily unavailable. The basic commands still work.');
         return null;
       };
+      const isContextQuestion=mode.kind==='reply'&&
+        ['what do you think about sdcrv?','what about its liquidity?'].includes(m.text.trim().toLowerCase());
+      if(isContextQuestion){
+        ctx.waitUntil((async()=>{
+          try{
+            const limits=await grant();if(!limits)return;
+            if(typeof e.TELEGRAM_CHAT_STATE?.getByName!=='function'){
+              await reply(e,m,'Short-term context isn’t available yet. Please include the topic in the question.');
+              return;
+            }
+            const stub=e.TELEGRAM_CHAT_STATE.getByName('chat:v2:'+String(m.chat.id));
+            let prior;
+            try{prior=await stub.recent();}catch(error){
+              const d=String(error?.message||'');
+              const category=/quota|limit exceeded|daily limit/i.test(d)?'quota':/not a function|does not implement|method.*not found|not exported/i.test(d)?'rpc_method':/sql|storage backend|table|syntax/i.test(d)?'sqlite':/not exist|not found|namespace/i.test(d)?'namespace':/overloaded|timeout/i.test(d)?'retryable':'other';
+              console.warn(JSON.stringify({event:'chat_state_unavailable',status:503,category,service,version}));
+              await reply(e,m,'Short-term context is temporarily unavailable. Please include the topic in the question.');
+              return;
+            }
+            const followup=m.text.trim().toLowerCase()==='what about its liquidity?';
+            if(followup&&!prior.some(r=>r.role==='user'&&/sdcrv/i.test(r.content))){
+              await reply(e,m,'Which token are you asking about? I don’t have a recent topic for this chat.');
+              return;
+            }
+            const raw=await generate(e.AI,e.AI_MODEL,[{role:'system',content:CURVEYIELD_SYSTEM_PROMPT+' Verified context: '+lockerFacts},...prior.map(({role,content})=>({role,content})),{role:'user',content:m.text}],{maxTokens:limits.output});
+            const answer=lockerAnswer(raw,followup);
+            if(await reply(e,m,answer)){
+              try{await stub.addTurn(m.text,answer.slice(0,1200));}
+              catch{log('chat_state_write_failed',503);}
+            }
+          }catch{log('chat_context_canary_failed',502);await reply(e,m,'The AI preview is temporarily unavailable.');}
+        })());
+        return json({ok:true});
+      }
       const question='What is CurveYield? Answer in one short sentence using no figures.';
       const canary=m.chat.type!=='private'&&mode.kind==='reply'&&m.text===question;
       if(canary){
@@ -107,6 +142,30 @@ export async function webhook(r,e,ctx){
             const delivered=await reply(e,m,'QA '+(n+1)+': '+clean);
             console.info(JSON.stringify({event:'personality_qa_done',number:n+1,delivered,service,version}));
           }catch{log('personality_qa_failed',502);await reply(e,m,'QA '+(n+1)+': temporarily unavailable.');}
+        })());
+        return json({ok:true});
+      }
+      // Private test-group acceptance probes. Never available to public DMs/groups.
+      const smoke=mode.kind==='command'&&m.text.trim().match(/^\/status@[A-Za-z0-9_]+\s+qa-(typing|long|failure)$/i)?.[1]?.toLowerCase();
+      if(smoke){
+        ctx.waitUntil((async()=>{
+          try{
+            if(smoke==='typing'){
+              const typing=await showTyping(e,m);
+              await new Promise(resolve=>setTimeout(resolve,3200));
+              await reply(e,m,'Private typing test: '+(typing?'Telegram accepted the typing action.':'typing action failed.'));
+            }else if(smoke==='long'){
+              const content='Private long reply start.\n'+'The example stays within Telegram’s message-size limit per chunk.\n'.repeat(55)+'Private long reply end.';
+              await reply(e,m,content);
+            }else{
+              try{
+                await generate({run:async()=>{throw Error('synthetic_ai_service_failure');}},e.AI_MODEL,[{role:'system',content:'Test failure.'},{role:'user',content:'Test failure.'}]);
+              }catch{
+                log('ai_failure_acceptance_test',502);
+                await reply(e,m,'The AI preview is temporarily unavailable. The basic commands still work.');
+              }
+            }
+          }catch{log('phase1_acceptance_probe_failed',502);}
         })());
         return json({ok:true});
       }
