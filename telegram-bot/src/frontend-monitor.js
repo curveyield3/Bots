@@ -25,3 +25,15 @@ export function updateFrontendMonitor(previous,ok){
   const next=consecutive===2?(ok?'healthy':'unhealthy'):prior;
   return {state:next,ok,count:consecutive,transition:next===prior?null:next};
 }
+
+export async function sampleFrontendAlarm(storage,now=Date.now(),{probe=checkPublicFrontend,log=console.info}={}){
+  const key='monitor_public_frontend_v1';
+  const slot=Math.floor(now/600000)*600000;
+  const previous=await storage.get(key);
+  if(Number.isSafeInteger(previous?.slot)&&previous.slot>=slot)return false;
+  const result=await probe();
+  const next=updateFrontendMonitor(previous,result.ok===true);
+  await storage.put(key,{slot,state:next.state,ok:next.ok,count:next.count});
+  log(JSON.stringify({event:'curveyield_frontend_probe',scheduledUtc:new Date(slot).toISOString(),healthySample:next.ok,reason:result.reason,state:next.state,transition:next.transition}));
+  return true;
+}
