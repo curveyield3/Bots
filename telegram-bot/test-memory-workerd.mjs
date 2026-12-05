@@ -8,12 +8,21 @@ import { TelegramChatState } from "./chat-state.js";
 import { durableMemoryScope, recentChatObjectName } from "./memory-scope.js";
 import { compileRollingSummary, saveRollingSummary, readRollingTopics, resolveTopicReference, purgeExpiredSummary } from "./rolling-summary.js";
 import { simulatePrivateRollingSummary } from './rolling-summary-canary.js';
+import { selectPrivateMemoryCommand, runPrivateMemoryCommand } from './dm-memory-command.js';
+import { verifySyntheticUserMemory } from './user-memory-canary.js';
 export { TelegramChatState };
 export default { async fetch(request, env) {
-  const { task, id, now } = await request.json();
+  const { task, id, now, text, updateId } = await request.json();
   const message = {chat:{id,type:id>0?'private':'group'},from:{id:11}};
   const scope = await durableMemoryScope(message,{privateGroupId:-11,privateUserId:11,secret:'23'.repeat(32)});
   const chat = env.TELEGRAM_CHAT_STATE.getByName(recentChatObjectName(message));
+  if(task==='consent-canary')return Response.json(await verifySyntheticUserMemory(env.BOT_MEMORY_DB,now));
+  if(task==='dm'){
+    const config={...env,MEMORY_DM_PREVIEW_OWNER:'11',TELEGRAM_MEMORY_SCOPE_SEED:'b2'.repeat(32)};
+    const m={...message,date:Math.floor(now/1000),text,from:{id,is_bot:false}};
+    const command=selectPrivateMemoryCommand(config,m);
+    return Response.json(command ? await runPrivateMemoryCommand(config,m,command,updateId,now) : null);
+  }
   if (task==='canary') {
     const answer=await simulatePrivateRollingSummary({...env,TEST_GROUP_ID:'-11',TELEGRAM_WEBHOOK_SECRET:'a1'.repeat(32)},message,
       async question=>({answer:question,sourceCount:1}),now);
@@ -40,7 +49,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
     modulesRoot:resolve('src'),
     modules:[
       module('memory-test-fixture.js',fixture),
-      ...['chat-state.js','recent-window.js','memory-scope.js','rolling-summary.js','rolling-summary-canary.js'].map(name=>module(name,readFileSync(resolve('src',name),'utf8')))
+      ...['chat-state.js','recent-window.js','memory-scope.js','rolling-summary.js','rolling-summary-canary.js','dm-memory-command.js','user-memory.js','user-memory-canary.js'].map(name=>module(name,readFileSync(resolve('src',name),'utf8')))
     ],
     compatibilityDate:'2026-12-01',
     d1Databases:{BOT_MEMORY_DB:'00000000-64c0-4829-a448-59d1f083118a'},
@@ -54,10 +63,11 @@ try {
   const {DatabaseSync}=await import('node:sqlite');
   const sqlite=new DatabaseSync(':memory:');
   sqlite.exec(readFileSync('migrations/0001_private_memory.sql','utf8'));
+  sqlite.exec(readFileSync('migrations/0002_preference_replay_protection.sql','utf8'));
   const schema=sqlite.prepare("SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY rowid").all();
   await db.batch([...schema.map(({sql})=>db.prepare(sql)),db.prepare('INSERT INTO memory_schema VALUES(1,0)')]);
-  const dispatch=async (task,id,now=Date.now())=>{
-    const response=await mf.dispatchFetch('http://localhost/memory-fixture',{method:'POST',body:JSON.stringify({task,id,now})});
+  const dispatch=async (task,id,now=Date.now(),text,updateId)=>{
+    const response=await mf.dispatchFetch('http://localhost/memory-fixture',{method:'POST',body:JSON.stringify({task,id,now,text,updateId})});
     assert.equal(response.status,200);
     return response.json();
   };
@@ -78,7 +88,16 @@ try {
   assert.equal((await db.prepare("SELECT count(*) AS n FROM chat_summaries WHERE summary LIKE '%synthetic%'").first()).n,0);
   await dispatch('purge',-11,result.expires);
   assert.equal((await db.prepare('SELECT count(*) AS n FROM chat_summaries').first()).n,0);
+  assert.equal(await dispatch('consent-canary',-11),true);
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM memory_mutation_watermarks').first()).n,0);
+  const dmNow=Date.now();
+  assert.match(await dispatch('dm',11,dmNow,'/remember style concise',201),/Saved only for this DM/);
+  assert.match(await dispatch('dm',11,dmNow+1,'/memory',202),/Reply style: concise/);
+  assert.equal(await dispatch('dm',12,dmNow+2,'/memory',203),null);
+  assert.equal(await dispatch('dm',-11,dmNow+3,'/memory',204),null);
+  assert.match(await dispatch('dm',11,dmNow+4,'/forget all',205),/Deleted/);
+  assert.equal(await dispatch('dm',11,dmNow+5,'/remember style concise',201),null);
+  assert.match(await dispatch('dm',11,dmNow+6,'/memory',206),/Nothing is saved/);
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM user_memory').first()).n,0);
   console.log('Workerd D1 + SQLite DO: prompt grounding, chat isolation, transcript exclusion, and purge verified');
 } finally { await mf.dispose(); }
-
-

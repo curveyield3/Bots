@@ -1,3 +1,5 @@
+import {verifySyntheticUserMemory} from './user-memory-canary.js';
+import {selectPrivateMemoryCommand,runPrivateMemoryCommand} from './dm-memory-command.js';
 import {simulatePrivateRollingSummary} from './rolling-summary-canary.js';
 import {reply,showTyping} from './telegram.js';
 import {selectMessage} from './select.js';
@@ -247,6 +249,34 @@ export async function webhook(r,e,ctx){
               await reply(e,m,'Knowledge refresh batch '+result.number+'/'+result.total+' queued: '+result.count+' current source chunks.');
             }
           }catch{log('private_knowledge_refresh_failed',502);await reply(e,m,'The private knowledge refresh request did not complete.');}
+        })());
+        return json({ok:true});
+      }
+      const dmMemoryCommand=mode.kind==='private'&&selectPrivateMemoryCommand(e,m);
+      if(dmMemoryCommand){
+        ctx.waitUntil((async()=>{
+          try{
+            if(typeof e.USER_RATE_LIMITER?.limit!=='function'||!(await e.USER_RATE_LIMITER.limit({key:'memory-command:'+String(m.from.id)}))?.success){
+              await reply(e,m,'Too many memory commands just now. Please try again in a minute.');return;
+            }
+            const result=await runPrivateMemoryCommand(e,m,dmMemoryCommand,u.update_id);
+            if(result)await reply(e,m,result);
+          }catch{
+            log('user_memory_unavailable',503);
+            await reply(e,m,'I couldn’t verify that memory command. Please try again.');
+          }
+        })());
+        return json({ok:true});
+      }
+      const memoryConsentProbe=mode.kind==='command'&&/^\/status@[A-Za-z0-9_]+\s+qa-memory-consent$/i.test(normalized);
+      if(memoryConsentProbe){
+        ctx.waitUntil((async()=>{
+          try{
+            if(!await confirmedPrivatePair(e,m))return;
+            if(typeof e.USER_RATE_LIMITER?.limit!=='function'||!(await e.USER_RATE_LIMITER.limit({key:'memory-acceptance:'+String(m.from.id)}))?.success)return;
+            const passed=await verifySyntheticUserMemory(e.BOT_MEMORY_DB);
+            await reply(e,m,passed?'Private memory test passed: only the matching DM could read its explicit preference. Deletion succeeded and an older command could not restore it.':'Private memory test did not pass.');
+          }catch{log('user_memory_acceptance_failed',503);await reply(e,m,'Private memory test is temporarily unavailable.');}
         })());
         return json({ok:true});
       }
