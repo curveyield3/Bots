@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { durableMemoryScope, recentChatObjectName } from './src/memory-scope.js';
+
+const dm = { chat: { type: 'private', id: 19 }, from: { id: 19 } };
+const group = { chat: { type: 'group', id: -19 }, from: { id: 19 } };
+const options = { privateUserId: 19, privateGroupId: -19, secret: 'b2'.repeat(32) };
+assert.equal(recentChatObjectName(dm), 'chat:v2:19');
+assert.equal(recentChatObjectName(group), 'chat:v2:-19');
+assert.equal(recentChatObjectName({...dm, from:{id:20}}), null);
+assert.equal(recentChatObjectName({...dm, chat:{type:'private', id:-19}}), null);
+assert.equal(recentChatObjectName({...group, chat:{type:'channel', id:-19}}), null);
+const a = await durableMemoryScope(dm, options);
+const b = await durableMemoryScope(group, options);
+assert.deepEqual(a, await durableMemoryScope(dm, options));
+assert.equal(a.kind, 'private_dm');
+assert.equal(b.kind, 'private_test_group');
+assert.match(a.scopeKey, /^[a-f0-9]{64}$/);
+assert.notEqual(a.scopeKey, b.scopeKey);
+assert.notEqual(a.scopeKey, (await durableMemoryScope(dm, {...options,secret:'a1'.repeat(32)})).scopeKey);
+assert.equal(await durableMemoryScope(dm, {...options, privateUserId: 28}), null);
+assert.equal(await durableMemoryScope(group, {...options, privateGroupId: -28}), null);
+assert.equal(await durableMemoryScope(group, {...options, secret:'short'}), null);
+assert.equal(await durableMemoryScope({...dm, from:{id:25}},options), null);
+console.log('memory scope: deterministic, pseudonymous, deny-by-default, and DM/group separated');

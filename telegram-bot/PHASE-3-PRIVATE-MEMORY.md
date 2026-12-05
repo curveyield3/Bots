@@ -1,0 +1,10 @@
+# Private memory rollout
+
+Phase 3.1 adds the database schema and a production-only binding. It does not enable durable conversation writes or widen Telegram access. The existing active chat window remains a separate SQLite Durable Object and still expires after 30 minutes.
+
+- Production schema: `BOT_MEMORY_DB`, `0001_private_memory.sql`. Verify `SELECT version FROM memory_schema` returns 1 before enabling any application code.
+- Cloudflare Dashboard applied the initial schema directly. The app-owned schema version is authoritative for this release; do not replay migration 0001 with Wrangler against that production database. Fresh environments can use the Wrangler migration normally.
+- Long-lived storage accepts opaque, versioned keys derived from authenticated Telegram updates. Private DMs and the specific private test group have separate key domains. The migration also blocks DM memories in group rows, including updates.
+- No raw messages or Telegram identifiers are columns in this database. Deleting a scope cascades to its records. Summaries and curated group entries have a seven-day maximum; explicitly saved DM preferences have a 30-day maximum. The bounds are enforced by the database; automatic purge and the user deletion command are later gates, not yet live.
+- The production binding is not reused for preview. No public group access or live APY integration was enabled.
+- Verify locally with `node test-memory-scope.mjs`, `node test-memory-schema.mjs`, and the full `npm test` suite.
