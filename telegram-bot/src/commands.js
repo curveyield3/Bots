@@ -1,6 +1,14 @@
 export function commandReply(command,env){
  const username=String(env.BOT_USERNAME||'CurveYieldCommunityBot').replace(/^@/,'');
  const aiReady=typeof env.AI?.run==='function'&&Boolean(env.AI_MODEL);
+ if(env.PUBLIC_DOCS_QA==='1'){
+   switch(command){
+   case 'start':return 'I’m CurveYield AI. Ask me a question about CurveYield and I’ll use the public docs to answer. Send /help for examples.';
+   case 'help':return 'In a DM, just type a question. In a group, use /ask@'+username+' followed by the question. Example: How does BoostHub increase yield? I don’t read group chatter or remember your chat. No live APY or wallet lookups.';
+   case 'about':return 'CurveYield AI answers questions from the public CurveYield docs. It doesn’t look up live rates or wallets, remember your public chats, or execute transactions.';
+   case 'status':return 'Public documentation Q&A is '+(aiReady?'enabled.':'temporarily unavailable.')+' No live APY, wallet lookups, or transactions.';
+   }
+ }
  switch(command){
  case 'start':return 'I’m CurveYield AI, the community bot. I can answer questions in the private test group while conversational access is still in testing. Send /help for what works today.';
  case 'help':return 'Send me a DM for these commands: /start, /help, /about, and /status. In the private test group, address a command to me (for example, /help@'+username+') or reply to one of my messages. A plain @mention may not reach me while Group Privacy is on.';

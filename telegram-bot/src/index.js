@@ -1,3 +1,4 @@
+import {publicBotRequest,screenPublicQuestion,admitPublicQuestion} from './public-qa.js';
 import {allowUnsolicitedReply} from './ambient-relevance.js';
 import {curatedGroupScope,recordCuratedGroupEvent,currentCuratedGroupEvents,purgeExpiredCuratedGroupEvents} from './group-events.js';
 import {verifySyntheticUserMemory} from './user-memory-canary.js';
@@ -65,6 +66,32 @@ export async function webhook(r,e,ctx){
     }
     console.info(JSON.stringify({event:'telegram_update_received',kind:u.message?'message':'other',update_id:u.update_id,service,version}));
     const m=u.message;
+    const publicRequest=ctx&&publicBotRequest(m,e);
+    if(publicRequest){
+      if(!await reserveUpdate(e.BOT_ID,u.update_id,{origin:new URL(r.url).origin}))return json({ok:true});
+      ctx.waitUntil((async()=>{
+        try{
+          if(publicRequest.kind==='command'){
+            await reply(e,m,commandReply(publicRequest.name,e));return;
+          }
+          const refusal=screenPublicQuestion(publicRequest.question);
+          if(refusal){await reply(e,m,refusal);return;}
+          if(e.KNOWLEDGE_ACTIVE_GENERATION!==refreshRelease.generation){
+            await reply(e,m,'Documentation answers are temporarily unavailable. Please try again later.');return;
+          }
+          if(!await admitPublicQuestion(e,m)){
+            await reply(e,m,'The bot has reached a usage limit. Please try again later.');return;
+          }
+          const result=await answerKnowledge(e,publicRequest.question,Math.min(280,runtimeLimits(e).output));
+          await reply(e,m,result.answer);
+          console.info(JSON.stringify({event:'public_knowledge_answer',sourceCount:result.sourceCount,modelCalled:result.modelCalled}));
+        }catch{
+          log('public_answer_unavailable',503);
+          await reply(e,m,'Documentation answers are temporarily unavailable. Please try again later.');
+        }
+      })());
+      return json({ok:true});
+    }
     let mode=selectMessage(m,e);
     if(!mode&&ctx&&e.KNOWLEDGE_ACTIVE_GENERATION===refreshRelease.generation&&await allowUnsolicitedReply(e,m,mode)){
       mode={kind:'ambient',command:null};
