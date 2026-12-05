@@ -6,6 +6,7 @@ import {heartbeatObject,setHeartbeatAlarm,runHeartbeatAlarm} from './scheduled-h
 import {sampleFrontendAlarm} from './frontend-monitor.js';
 import {sampleFraxtalRpcAlarm} from './rpc-monitor.js';
 import {sampleFraxtalMarketsAlarm} from './markets-config-monitor.js';
+import {sampleBoostHubMarketAlarm} from './boosthub-market-monitor.js';
 export class TelegramChatState extends DurableObject {
   constructor(ctx,env){
     super(ctx,env);
@@ -29,7 +30,7 @@ export class TelegramChatState extends DurableObject {
       const now=Date.now();
       if(await runHeartbeatAlarm(this.ctx.storage,now)){
         await Promise.allSettled([sampleFrontendAlarm(this.ctx.storage,now),sampleFraxtalRpcAlarm(this.ctx.storage,now)]);
-        await sampleFraxtalMarketsAlarm(this.ctx.storage,now);
+        await Promise.allSettled([sampleFraxtalMarketsAlarm(this.ctx.storage,now),sampleBoostHubMarketAlarm(this.ctx.storage,now)]);
       }
       return;
     }

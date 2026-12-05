@@ -17,3 +17,9 @@ Production acceptance: on December 5, 2026, the 05:00 UTC check passed and remai
 The existing ten-minute alarm samples only the registered Fraxtal Markets core and its current Adaptive Curve IRM. It checks the core owner, the IRM backlink to that core, and whether the core enables that IRM. The primary RPC must pass chain and checkpoint checks. Reads are pinned to the same recent finalized block; reread its canonical hash before accepting the sample. Two distinct advancing finalized blocks must agree to confirm a baseline or a change. Repeated heights do not count; invalid, stale, or inconsistent readings never become configuration changes. Results go only to Worker logs. No administrative calls, APR assumptions, new Cron slot, or Telegram delivery.
 
 Live primary RPC preflight: finalized block 44818120 (0x2abdec8), owner nonzero, IRM backlink matches the core, IRM enabled. The deploy acceptance check is two actual scheduled production observations with different finalized heights; do not call the scheduled monitor verified based on the preflight.
+
+## Stage 5.4: BoostHub market observations
+
+One bounded GET reads the official APR API. Only the four pinned chain-and-contract pairs are inspected. Staking APR and vault APY are separate metrics with independent source gates, and sdYB's vault number comes from the documented Curve pool calculation, not daily compounding. Unknown, historical, oversize, future, or older-than-30-minute readings do not set a baseline or imply zero. Repeated block heights do not corroborate changes.
+
+The default local operational threshold is both 2 percentage points and 30% away from a smoothed baseline, across two distinct advancing blocks in the same direction, to avoid rewarding ordinary noise or fluctuations in tiny rates. Two confirming readings inside half the trigger band establish recovery. These are log-only observations, not investment advice or public notifications.
