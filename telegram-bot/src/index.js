@@ -1,5 +1,6 @@
 import {publicBotRequest,screenPublicQuestion,admitPublicQuestion} from './public-qa.js';
 import {executePublicReceiptTool} from './protocol-receipt-tool.js';
+import {runScheduledHeartbeat} from './scheduled-heartbeat.js';
 import {allowUnsolicitedReply} from './ambient-relevance.js';
 import {curatedGroupScope,recordCuratedGroupEvent,currentCuratedGroupEvents,purgeExpiredCuratedGroupEvents} from './group-events.js';
 import {verifySyntheticUserMemory} from './user-memory-canary.js';
@@ -381,7 +382,7 @@ export async function webhook(r,e,ctx){
     return json({ok:true});
   }catch{log('webhook_rejected',400);return json({error:'malformed_json'},400);}
 }
-export default {async fetch(r,e,ctx){
+export default {scheduled(controller){runScheduledHeartbeat(controller);},async fetch(r,e,ctx){
   try{
     const path=new URL(r.url).pathname;
     if(path==='/health'){
