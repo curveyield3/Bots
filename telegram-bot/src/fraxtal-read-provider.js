@@ -74,10 +74,14 @@ export async function inspectFraxtalReceipt(hash,{fetcher=fetch}={}){
      if(tx?.hash?.toLowerCase()!==id||receipt?.transactionHash?.toLowerCase()!==id||
         !quantity.test(receipt.blockNumber??'')||!transactionHash.test(receipt.blockHash??'')||
         receipt.blockNumber!==tx.blockNumber||receipt.blockHash!==tx.blockHash||
+        !quantity.test(receipt.transactionIndex??'')||receipt.transactionIndex!==tx.transactionIndex||
         receipt.to!==tx.to||!['0x0','0x1'].includes(receipt.status)||
         (receipt.to!==null&&!address.test(receipt.to??'')))throw Error('receipt_inconsistent');
      const block=await boundedRpc(fetcher,url,'eth_getBlockByNumber',[receipt.blockNumber,false]);
-     if(block?.hash!==receipt.blockHash||block.number!==receipt.blockNumber)throw Error('receipt_not_canonical');
+     const index=Number.parseInt(receipt.transactionIndex,16);
+     if(block?.hash!==receipt.blockHash||block.number!==receipt.blockNumber||
+        !Number.isSafeInteger(index)||!Array.isArray(block.transactions)||block.transactions[index]?.toLowerCase()!==id)
+       throw Error('receipt_not_canonical');
      const knownTarget=contractRegistry.active().find(x=>x.address===receipt.to?.toLowerCase());
      return {ok:true,data:{chain_id:252,hash:id,block:Number.parseInt(receipt.blockNumber,16),
        status:receipt.status==='0x1'?'success':'failed',
