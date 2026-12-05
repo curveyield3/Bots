@@ -16,3 +16,5 @@ This is not an active keeper. Remaining: canonical RPC adapters, trace capabilit
 
 ### Receipt-bound fee evidence
 The dry-run now requires fee evidence on the exact finalized source chain, transaction, and block. A proven source payment does **not** prove that the destination delivery cost is covered. Even when destination proof and the read-only simulation pass, admission remains pending until a separately verified delivery-cost adapter is available. No bridge execution or signer was added. Use `node --test bridge-keeper/*.test.mjs` for the offline suite.
+
+`reconcileNativeDestinationCost(sourceHash, destinationHash)` is separate retrospective accounting, with synthetic test coverage. It accepts only a direct native CurveYield-to-Arbitrum Outbox execution whose finalized receipt, transaction inclusion, calldata, and event match the source message. It reports the historical ETH charge and payer, never admission, reimbursement, or a future quote. Aggregated and indirect paths remain unverified, and assisted admission is unchanged. No real transfer or signer was used to qualify this adapter.

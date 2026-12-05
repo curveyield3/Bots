@@ -6,7 +6,7 @@ export const BRIDGE = Object.freeze({
   rollup: "0xac3ec15201a21feed4600424ffa36531ac29a9b0"
 });
 const hash = /^0x[0-9a-f]{64}$/i;
-const rpcMethods = new Set(["eth_chainId","eth_blockNumber","eth_getBlockByNumber","eth_getCode","eth_getTransactionReceipt","eth_call"]);
+const rpcMethods = new Set(["eth_chainId","eth_blockNumber","eth_getBlockByNumber","eth_getCode","eth_getTransactionReceipt","eth_getTransactionByHash","eth_call"]);
 function word(n) {
   if (typeof n !== "bigint" || n < 0n || n >= 2n**256n) throw Error("invalid unsigned index");
   return n.toString(16).padStart(64,"0");
@@ -61,7 +61,7 @@ export async function readNativeSourceReceipt(txHash,{child=readRpc(BRIDGE.child
   if (finalized&&(!hexQty.test(finalized.number)||!hash.test(finalized.hash))) throw Error("invalid finalized child head");
   const recheck=await child("eth_getBlockByNumber",[r.blockNumber,false]);
   if (!eq(recheck?.hash,r.blockHash)) throw Error("source block changed");
-  return {status:"native-withdrawal",txHash,observedBlock:r.blockNumber,blockHash:r.blockHash,blockTimestamp:BigInt(block.timestamp).toString(),childFinalized:!!finalized&&BigInt(finalized.number)>=BigInt(r.blockNumber),sequenceIndex:BigInt(l.topics[3]).toString(),arbSysMessageHash:l.topics[2],logIndex:BigInt(l.logIndex).toString(),sender:"0x"+w[0].slice(-40),recipient:"0x"+l.topics[1].slice(-40),amount:BigInt("0x"+w[4]).toString(),claimability:"not determined by this probe"};
+  return {status:"native-withdrawal",txHash,observedBlock:r.blockNumber,blockHash:r.blockHash,blockTimestamp:BigInt(block.timestamp).toString(),parentBlock:BigInt("0x"+w[2]).toString(),messageTimestamp:BigInt("0x"+w[3]).toString(),childFinalized:!!finalized&&BigInt(finalized.number)>=BigInt(r.blockNumber),sequenceIndex:BigInt(l.topics[3]).toString(),arbSysMessageHash:l.topics[2],logIndex:BigInt(l.logIndex).toString(),sender:"0x"+w[0].slice(-40),recipient:"0x"+l.topics[1].slice(-40),amount:BigInt("0x"+w[4]).toString(),claimability:"not determined by this probe"};
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const s=process.argv[2];
