@@ -7,6 +7,7 @@ import {sampleFrontendAlarm} from './frontend-monitor.js';
 import {sampleFraxtalRpcAlarm} from './rpc-monitor.js';
 import {sampleFraxtalMarketsAlarm} from './markets-config-monitor.js';
 import {sampleBoostHubMarketAlarm} from './boosthub-market-monitor.js';
+import {collectIncidentSamples,readIncidentLedger} from './monitor-incidents.js';
 export class TelegramChatState extends DurableObject {
   constructor(ctx,env){
     super(ctx,env);
@@ -31,11 +32,16 @@ export class TelegramChatState extends DurableObject {
       if(await runHeartbeatAlarm(this.ctx.storage,now)){
         await Promise.allSettled([sampleFrontendAlarm(this.ctx.storage,now),sampleFraxtalRpcAlarm(this.ctx.storage,now)]);
         await Promise.allSettled([sampleFraxtalMarketsAlarm(this.ctx.storage,now),sampleBoostHubMarketAlarm(this.ctx.storage,now)]);
+        await collectIncidentSamples(this.ctx.storage,now);
       }
       return;
     }
     const oldest=this.window.purge();
     if(oldest!==null)await this.ctx.storage.setAlarm(oldest+recentWindowRetentionMs);
+  }
+  async readMonitorIncidents(){
+    if(this.ctx.id.name!==heartbeatObject)return null;
+    return readIncidentLedger(this.ctx.storage);
   }
   async setMonitorHeartbeat(enabled){
     if(this.ctx.id.name!==heartbeatObject||typeof enabled!=='boolean')return null;

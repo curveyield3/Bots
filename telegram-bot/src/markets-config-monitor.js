@@ -42,7 +42,7 @@ export async function sampleFraxtalMarketsAlarm(storage,now=Date.now(),{probe=pr
   const previous=await storage.get(key);
   if(Number.isSafeInteger(previous?.slot)&&previous.slot>=slot)return false;
   const seen=await probe();
-  const next={slot,block:previous?.block??0,blockHash:previous?.blockHash??null,baseline:previous?.baseline??null,pending:previous?.pending??null};
+  const next={slot,block:previous?.block??0,blockHash:previous?.blockHash??null,baseline:previous?.baseline??null,pending:previous?.pending??null,checkSlot:null,healthy:null};
   let outcome='unverified',reason=seen.reason;
   if(!seen.ok||seen.block<next.block||(seen.block===next.block&&seen.blockHash!==next.blockHash)){
     if(seen.ok)reason='nonmonotonic_finalized_head';
@@ -57,6 +57,10 @@ export async function sampleFraxtalMarketsAlarm(storage,now=Date.now(),{probe=pr
       outcome=next.baseline===null?'baseline_confirmed':'configuration_change_confirmed';
       next.baseline=fingerprint;next.pending=null;
     }else{next.pending=fingerprint;outcome=next.baseline===null?'baseline_pending':'configuration_change_pending';}
+  }
+  if(['unchanged','baseline_confirmed','configuration_change_confirmed'].includes(outcome)){
+    next.checkSlot=slot;
+    next.healthy=seen.checks.ownerIsNonzero===true&&seen.checks.irmPointsToMarket===true&&seen.checks.irmEnabled===true;
   }
   await storage.put(key,next);
   log(JSON.stringify({event:'curveyield_fraxtal_markets_config',scheduledUtc:new Date(slot).toISOString(),outcome,reason,

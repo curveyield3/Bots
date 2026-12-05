@@ -95,7 +95,10 @@ export async function sampleBoostHubMarketAlarm(storage,now=Date.now(),{probe=pr
   state[k]=next;
   results.push({id,metric,outcome,value,block:row.block,chainId:row.chainId,observedAt:new Date(row.at).toISOString()});
  }
- await storage.put(key,{slot,metrics:state});
+ const observations=Object.fromEntries(results.map(({id,metric,outcome})=>[id+':'+metric,
+  ['movement_open','movement_confirmed'].includes(outcome)?'unhealthy':
+  ['baseline','normal','recovered'].includes(outcome)?'healthy':'unverified']));
+ await storage.put(key,{slot,metrics:state,observations});
  log(JSON.stringify({event:'curveyield_boosthub_market_probe',scheduledUtc:new Date(slot).toISOString(),source:url,reason:observed.reason,results}));
  return true;
 }
