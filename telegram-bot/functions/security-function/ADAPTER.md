@@ -45,3 +45,9 @@ Offline suite including assistance: `node --test guard.test.mjs guard-admin-help
 The image issue, reply and admin assistance paths now share a SQLite fixture. It reserves an exact synthetic private prompt ID without calling Telegram and compares the persisted challenge snapshot again after asynchronous image verification. A new member session, another answer, an administrator decision or expiration can invalidate the pending comparison. A stale result cannot write state or queue jobs. An image answer that conflicts with another pending change is not silently counted: a future delivery adapter must retry it only while the same session and prompt still apply. Neither generated PNG bytes nor the raw answer are written to SQLite. This does not test real prompt delivery, role resolution or Telegram permission changes.
 
 Integrated suite: `node --test guard.test.mjs guard-image-fixture.test.mjs`.
+
+## Moderation action simulator
+
+The offline runner accepts only a stored proposal for the latest exact message revision and rechecks a fresh synthetic member role before each mock action. Deletion and moderation have separate receipts. An unconfirmed result is held rather than repeated, and only applied disciplinary mutes contribute to a possible escalation. It does not execute escalation bans or traverse a flood burst's other messages. The receipt map prevents repeats within the fixture's lifespan only; production delivery needs bounded durable receipts, reconciliation, and a separately reviewed policy for Telegram's non-atomic role and message changes.
+
+Full offline suite: `node --test guard.test.mjs guard-moderation-actions.test.mjs`.

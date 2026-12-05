@@ -83,6 +83,18 @@ export class GuardStore {
       return plan;
     });
   }
+  currentModerationProposal(event,now) {
+    if(event?.kind!=='moderation-message'||!Number.isSafeInteger(now)||!Number.isSafeInteger(event.occurredAt)||
+       event.occurredAt>now||event.occurredAt<=now-60)return null;
+    const incident=[event.group,event.user,event.message].join(':');
+    const head=this.sql.exec('SELECT occurred,edited,update_id FROM moderation_head WHERE id=? AND expires>?',
+      incident,now).toArray()[0];
+    if(!head||head.occurred!==event.occurredAt||head.edited!==Number(event.edited)||
+       head.update_id!==Number(event.id))return null;
+    const row=this.sql.exec('SELECT plan FROM moderation_observation WHERE id=? AND expires>?',
+      [incident,event.revision].join(':'),now).toArray()[0];
+    return row?JSON.parse(row.plan):null;
+  }
   memberChallenge(group,user) {
     const row=this.sql.exec('SELECT payload FROM challenge WHERE group_id=? AND user_id=? ORDER BY joined DESC,rowid DESC LIMIT 1',
       group,user).toArray()[0];
