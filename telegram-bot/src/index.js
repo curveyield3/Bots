@@ -244,6 +244,18 @@ export async function webhook(r,e,ctx){
         ctx.waitUntil(reply(e,m,response).catch(()=>log('telegram_reply_failed',502)));
         return json({ok:true});
       }
+      if((mode.kind==='reply'||mode.kind==='mention')&&e.KNOWLEDGE_ACTIVE_GENERATION===refreshRelease.generation){
+        ctx.waitUntil((async()=>{
+          try{
+            const limits=await grant();if(!limits)return;
+            const question=m.text.replaceAll('@'+e.BOT_USERNAME,'').trim();
+            const result=await answerKnowledge(e,question,limits.output);
+            await reply(e,m,result.answer);
+            console.info(JSON.stringify({event:'knowledge_answer',sourceCount:result.sourceCount,modelCalled:result.modelCalled}));
+          }catch{log('knowledge_answer_failed',502);}
+        })());
+        return json({ok:true});
+      }
       const privateProbe=mode.kind==='private'&&m.text==='CurveYield private routing check';
       const groupProbe=mode.kind!=='private';
       if(privateProbe||groupProbe)ctx.waitUntil(reply(e,m,'Routing verified: '+mode.kind+'. AI is not enabled yet.').catch(()=>log('telegram_reply_failed',502)));
