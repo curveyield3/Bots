@@ -34,7 +34,7 @@ export function makeCleanupTransport(call, timeoutMs=5000) {
   };
 }
 
-export async function runGuardAlarm(store,{group,clock,transport,flow,member,limit=12}) {
+export async function runGuardAlarm(store,{group,clock,transport,flow,member,onDone,limit=12}) {
   const budget=Math.max(1,Math.min(12,Number.isInteger(limit)?limit:12));
   store.prune(clock());
   for(let i=0;i<budget;i++){
@@ -59,7 +59,7 @@ export async function runGuardAlarm(store,{group,clock,transport,flow,member,lim
       }
       catch { decision={kind:'retry'}; }
     }
-    store.settle(id,lease,clock(),decision);
+    store.settle(id,lease,clock(),decision,onDone);
   }
   return store.nextWake(!!transport,!!flow,!!member);
 }

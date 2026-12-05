@@ -57,7 +57,7 @@ export class GuardStore {
       return true;
     });
   }
-  observeModeration(event,evidence,now) {
+  observeModeration(event,evidence,now,defer=false) {
     if(event?.kind!=='moderation-message'||!Number.isSafeInteger(now)||!Number.isSafeInteger(event.occurredAt)||
        event.occurredAt<=now-300||event.occurredAt>now+30||!Number.isSafeInteger(Number(event.id))||
        Number(event.id)<=0)return null;
@@ -72,6 +72,22 @@ export class GuardStore {
       if(this.sql.exec('SELECT id FROM moderation_observation WHERE id=?',id).toArray().length)return null;
       this.sql.exec('INSERT OR REPLACE INTO moderation_head (id,occurred,edited,update_id,expires,revision,fingerprint) VALUES (?,?,?,?,?,?,?)',
         incident,event.occurredAt,edited,ordinal,now+KEEP,event.revision,event.fingerprint);
+      if(defer)return true;
+      return this.#recordModeration(event,evidence,now,id,incident);
+    });
+  }
+  attachLiveEvidence(event,evidence,now) {
+    if(!evidence||event?.occurredAt<=now-60||event?.occurredAt>now)return null;
+    return this.storage.transactionSync(()=>{
+      const incident=[event.group,event.user,event.message].join(':');
+      const id=[incident,event.revision].join(':');
+      const head=this.sql.exec('SELECT revision,update_id FROM moderation_head WHERE id=? AND expires>?',incident,now).toArray()[0];
+      if(head?.revision!==event.revision||head.update_id!==Number(event.id)||
+         this.sql.exec('SELECT id FROM moderation_observation WHERE id=?',id).toArray().length)return null;
+      return this.#recordModeration(event,evidence,now,id,incident);
+    });
+  }
+  #recordModeration(event,evidence,now,id,incident) {
       const key=[event.group,event.user,event.fingerprint].join(':');
       const row=this.sql.exec('SELECT snapshot FROM moderation_flood WHERE id=? AND expires>?',key,now).toArray()[0];
       const verdict=evaluateModeration(event,evidence,row?JSON.parse(row.snapshot):null,now);
@@ -89,7 +105,6 @@ export class GuardStore {
         mode:'fixture-proposal-only'};
       this.sql.exec('INSERT INTO moderation_observation VALUES (?,?,?)',id,now+KEEP,JSON.stringify(plan));
       return plan;
-    });
   }
   currentModerationProposal(event,now) {
     if(event?.kind!=='moderation-message'||!Number.isSafeInteger(now)||!Number.isSafeInteger(event.occurredAt)||
@@ -188,11 +203,14 @@ export class GuardStore {
       return {...row,lease,payload:JSON.parse(row.payload)};
     });
   }
-  settle(id,lease,now,result) {
+  settle(id,lease,now,result,onDone) {
     return this.storage.transactionSync(()=>{
-      const row=this.sql.exec("SELECT attempts,created FROM work WHERE id=? AND lease=? AND state='leased' AND due>?",id,lease,now).toArray()[0];
+      const row=this.sql.exec("SELECT attempts,created,payload FROM work WHERE id=? AND lease=? AND state='leased' AND due>?",id,lease,now).toArray()[0];
       if(!row)return false;
-      if(result?.kind==='done')this.done(id);
+      if(result?.kind==='done'){
+        onDone?.(JSON.parse(row.payload),now);
+        this.done(id);
+      }
       else if(result?.kind==='retry'&&row.attempts<MAX_ATTEMPTS) {
         const requested=result.afterSeconds;
         const wait=Math.max(2**row.attempts,Number.isSafeInteger(requested)&&requested>0?requested:0);

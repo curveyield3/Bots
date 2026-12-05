@@ -7,7 +7,7 @@ function roleIsFresh(record,event,now){
   return record?.group===event.group&&record.user===event.user&&record.role==='member'&&
     Number.isSafeInteger(record.at)&&record.at<=now&&record.at>=now-10;
 }
-export function makeModerationActionFixture(store,{clock,transport,ledger=new ModerationFixtureLedger(store.storage)}){
+export function makeModerationActionFixture(store,{clock,transport,ledger=new ModerationFixtureLedger(store.storage),beforeApply}){
   return async function run(event){
     const plan=store.currentModerationProposal(event,clock());
     if(!plan||plan.mode!=='fixture-proposal-only')return [];
@@ -22,13 +22,13 @@ export function makeModerationActionFixture(store,{clock,transport,ledger=new Mo
       try {role=await transport.readRole({group:event.group,user:event.user});}
       catch {return;}
       const now=clock();
-      if(!roleIsFresh(role,event,now)||!store.currentModerationProposal(event,now)||(escalation&&!eligible(now))||
+      if(!(roleIsFresh(role,event,now)||(beforeApply&&escalation&&roleIsFresh({...role,role:role?.role==='restricted'?'member':role?.role},event,now)))||!store.currentModerationProposal(event,now)||(escalation&&!eligible(now))||
          (target&&!store.isCurrentFloodTarget(event,target,now)))return;
       const work={id,action,chat:event.group,actor:event.user,message,revision:target?.revision??event.revision,
         ...(action==='mute'?{seconds:plan.muteSeconds}:{}),...(escalation?{reason:'repeat-mutes'}:{})};
       if(!ledger.claim(work,now))return;
       let result;
-      try {result=await transport.apply(work);}
+      try {result=await transport.apply(beforeApply?{...work,stillCurrent:()=>beforeApply(work,event,target,clock())&&(!escalation||eligible(clock()))}:work);}
       catch {result=null;}
       // A pending claim after interruption or ambiguous receipt is held across restarts.
       const status=result?.id===id&&['applied','rejected'].includes(result.status)?result.status:'unconfirmed';
