@@ -22,3 +22,10 @@ test('canonical direct native delivery has an actual cost in ETH without authori
  const r=await read(source,destination,fixture());assert.equal(r.status,'verified_historical_cost');assert.equal(r.denomination,'ETH');assert.equal(r.costWei,(BigInt('0x2d2a8')*20000000n).toString());assert.equal(r.payer,addr(5));assert.equal(r.authorizesDelivery,false);assert.equal(r.sequenceIndex,'7');
 });
 for(const [fault,reason] of [['amount','outbox_calldata_mismatch'],['index','outbox_event_mismatch'],['duplicate','outbox_event_mismatch'],['gas','invalid_gas_receipt'],['indirect','not_direct_successful_outbox'],['finality','unverified_destination_finality'],['source-finality','unverified_source'],['inclusion','unverified_destination_inclusion'],['network','wrong_destination_chain'],['moved','destination_block_changed']])test('fails closed: '+fault,async()=>assert.deepEqual(await read(source,destination,fixture(fault)),{status:'pending',reason}));
+test('historical costs never attach to a different recorded source block, message or log',async()=>{
+ for(const fields of [{expectedSourceBlockHash:h('0')},{expectedSourceMessageHash:h('0')},{expectedLogIndex:'2'}]){
+  assert.deepEqual(await read(source,destination,{...fixture(),...fields}),{status:'pending',reason:'source_no_longer_matches_record'});
+ }
+ const ok=await read(source,destination,{...fixture(),expectedSourceBlockHash:sourceBlock,expectedSourceMessageHash:h('e'),expectedLogIndex:'1'});
+ assert.equal(ok.status,'verified_historical_cost');
+});

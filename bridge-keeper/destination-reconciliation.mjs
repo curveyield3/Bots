@@ -21,11 +21,12 @@ function calldata(input){
 
 // Historical accounting only. This result cannot authorize an assisted transfer,
 // establish reimbursement eligibility, or quote a future destination gas budget.
-export async function reconcileNativeDestinationCost(sourceHash,destinationHash,{parent=readRpc(BRIDGE.parentRpc),child=readRpc(BRIDGE.childRpc)}={}){
+export async function reconcileNativeDestinationCost(sourceHash,destinationHash,{parent=readRpc(BRIDGE.parentRpc),child=readRpc(BRIDGE.childRpc),expectedSourceBlockHash,expectedSourceMessageHash,expectedLogIndex}={}){
   if(!hash.test(sourceHash??'')||!hash.test(destinationHash??''))return pending('invalid_hash');
   try{
     const source=await readNativeSourceReceipt(sourceHash,{child});
     if(source.status!=='native-withdrawal'||source.childFinalized!==true)return pending('unverified_source');
+    if((expectedSourceBlockHash!==undefined&&!eq(source.blockHash,expectedSourceBlockHash))||(expectedSourceMessageHash!==undefined&&!eq(source.arbSysMessageHash,expectedSourceMessageHash))||(expectedLogIndex!==undefined&&source.logIndex!==expectedLogIndex))return pending('source_no_longer_matches_record');
     if(await parent('eth_chainId')!==BRIDGE.parentChain)return pending('wrong_destination_chain');
     const [tx,r,finalized]=await Promise.all([parent('eth_getTransactionByHash',[destinationHash]),parent('eth_getTransactionReceipt',[destinationHash]),parent('eth_getBlockByNumber',['finalized',false])]);
     if(!eq(tx?.hash,destinationHash)||!eq(r?.transactionHash,destinationHash)||!eq(tx?.to,BRIDGE.outbox)||!eq(r?.to,BRIDGE.outbox)||!address.test(tx?.from??'')||!eq(tx.from,r?.from)||r?.status!=='0x1')return pending('not_direct_successful_outbox');
