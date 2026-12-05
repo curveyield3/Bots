@@ -53,3 +53,11 @@ test('observer remains observe-only and readiness is authenticated',async()=>{
   const protectedStatus=await worker.fetch(new Request(url,{headers:{'X-Setup-Key':'s'.repeat(40)}}),f.env);
   assert.equal((await protectedStatus.json()).delivery.count,1);
 });
+test('engage readiness is read-only and requires its own community key',async()=>{
+  const f=fixture(); f.env.YABADABO_ROLLOUT_MODE='engage'; f.env.YABADABO_START_KEY='c'.repeat(40);
+  const url=new URL('/community/start',WEBHOOK);
+  assert.equal((await worker.fetch(new Request(url,{headers:{'X-Community-Key':'s'.repeat(40)}}),f.env)).status,401);
+  assert.deepEqual(f.hits,[]);
+  assert.equal((await worker.fetch(new Request(url,{headers:{'X-Community-Key':'c'.repeat(40)}}),f.env)).status,200);
+  assert.deepEqual(f.hits,['/rollout-status']);
+});

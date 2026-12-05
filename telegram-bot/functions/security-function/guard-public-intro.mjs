@@ -21,10 +21,13 @@ export class PublicIntro {
     const m=update?.message,now=this.clock();
     if(m?.chat?.type!=='supergroup'||String(m.chat.id)!==this.group||m.from?.is_bot!==false||
        !id(m.from?.id)||!id(m.message_id)||!id(m.date)||m.date>now+10||m.date<=now-180||
-       m.sender_chat||m.forward_origin||m.is_automatic_forward||!await this.allowed())return false;
+       m.sender_chat||m.forward_origin||m.is_automatic_forward)return false;
     const parent=m.reply_to_message,room=m.message_thread_id??0;
+    const latest=()=>this.sql.exec('SELECT * FROM public_intro ORDER BY turn DESC LIMIT 1').toArray()[0];
+    const seen=latest();
+    if(!seen||seen.status!=='sent'||seen.turn>=3||now-seen.sent>900||!await this.allowed())return false;
     const pending=this.storage.transactionSync(()=>{
-      const last=this.sql.exec('SELECT * FROM public_intro ORDER BY turn DESC LIMIT 1').toArray()[0];
+      const last=latest();
       if(!last||last.status!=='sent'||last.turn>=3||m.date<last.sent||now-last.sent>900||room!==last.room||
          (last.participant!==null&&last.participant!==m.from.id))return null;
       const direct=String(parent?.from?.id)===this.bot&&parent.message_id===last.message;

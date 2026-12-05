@@ -19,3 +19,11 @@ Offline suite: `node --test guard.test.mjs guard-moderation-actions.test.mjs gua
 The owner chose the public CurveYield DAO for the first introduction. The separate `engage` mode can post one clearly attributed introduction and reply only after a real person responds. It is not general ambient participation and does not arm CAPTCHA or sanctions. The first reply must directly answer the introduction; later relevant, nearby messages can continue the exchange without a tag. At most three contextual replies are sent, with no repeat guidance, synthetic participants, or replay after an unconfirmed send.
 
 Release steps: verify the dedicated bot token and DAO permissions, set the Worker to `engage` with an independent encrypted start key, confirm webhook status, then invoke the authenticated one-time start. Confirm the message ID and that Telegram received the post. Roll back by returning to observe mode. Remove the temporary start key after successful posting.
+
+## Community FAQ release
+
+The engagement Worker can also answer a narrow set of genuine DAO questions without an @mention: documentation, Omni Vaults, BoostHub, APR/APY, vault shares, and market creation. It stays silent in other chats, in quoted or forwarded content, around credential requests, and when a question is directed at someone else. It limits replies to one per 90 seconds across the chat, five per hour, one per member per ten minutes, and one per answer per 30 minutes. Telegram message IDs are reserved before sending, so ambiguous delivery does not create a duplicate. No raw message text is retained.
+
+## CAPTCHA transport (not enabled)
+
+The isolated Telegram access adapter validates the bot and user, only restricts a current ordinary member, and applies a short expiration. It requires independent confirmation of the exact resulting restriction before treating that action as owned by Guard. Restoration does not assume Telegram supports compare-and-set. If rights changed or the receipt is ambiguous, the adapter declines to release them and the finite restriction expires on its own. Do not turn it on until the live image flow, member-event subscription, cleanup and successful post-verification access are exercised end to end with a consenting test account.

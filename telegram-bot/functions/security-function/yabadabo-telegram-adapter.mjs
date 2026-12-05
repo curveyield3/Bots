@@ -16,16 +16,18 @@ export function telegramClient(token,http=fetch){
   if (!/^9246346321:[A-Za-z0-9_-]{25,100}$/.test(token??'')) return null;
   return async(method,body={})=>{
     if(!methods.has(method))throw new Error('Unapproved Telegram method');
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),4000);
     try {
       const r=await http('https://api.telegram.org/bot'+token+'/'+method,{
         method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),
-        redirect:'manual',signal:AbortSignal.timeout(4000)});
+        redirect:'manual',signal:controller.signal});
       if(r.status>=300&&r.status<400||r.status>=500)return {kind:'unknown'};
       const data=await r.json();
       if(r.ok&&data?.ok===true)return {kind:'ok',value:data.result};
       if(data?.ok===false&&data.error_code===r.status)return {kind:'rejected',code:r.status};
       return {kind:'unknown'};
-    } catch {return {kind:'unknown'};}
+    } catch {return {kind:'unknown'};} finally {clearTimeout(timer);}
   };
 }
 export function moderationTransport(call,{group,bot,clock}){
