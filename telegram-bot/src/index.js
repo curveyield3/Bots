@@ -73,11 +73,11 @@ export async function webhook(r,e,ctx){
         })());
         return json({ok:true});
       }
-      const match=m.text.match(/^\/help@[A-Za-z0-9_]+\s+qa-([1-9]|1[0-2])$/);
+      const match=m.text.match(/^\/help@[A-Za-z0-9_]+\s+qa-([1-9]|1[0-2])(?:r)?$/);
       const n=match?Number(match[1])-1:-1;
       if(mode.kind==='command'&&n>=0){
-        if(ranPersonality.has(n))return json({ok:true});
-        ranPersonality.add(n);
+        if(ranPersonality.has(u.update_id)||ranPersonality.size>=16)return json({ok:true});
+        ranPersonality.add(u.update_id);
         ctx.waitUntil((async()=>{
           try{
             const answer=await generate(e.AI,e.AI_MODEL,[{role:'system',content:CURVEYIELD_SYSTEM_PROMPT},{role:'user',content:n===4?"Previous turn: the user asked what staking means, and you gave a simple analogy. The user now says: "+personalityCases[n]:personalityCases[n]}]);
