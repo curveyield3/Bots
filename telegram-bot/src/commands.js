@@ -3,8 +3,8 @@ export function commandReply(command,env){
  const aiReady=typeof env.AI?.run==='function'&&Boolean(env.AI_MODEL);
  if(env.PUBLIC_DOCS_QA==='1'){
    switch(command){
-   case 'start':return 'I’m CurveYield AI. Ask me a question about CurveYield and I’ll use the public docs to answer. Send /help for examples.';
-   case 'help':return 'In a DM, just type a question. In a group, use /ask@'+username+' followed by the question. Example: How does BoostHub increase yield? I don’t read group chatter or remember your chat. No live APY or wallet lookups.';
+   case 'start':return 'I’m CurveYield AI. Ask about CurveYield and I’ll answer from the public docs.\n\nTry: How does BoostHub increase yield?\n\nUse /help for group instructions and what I can look up.';
+   case 'help':return 'In a DM, just type a question. In a group, use /ask@'+username+' followed by the question. Example: How does BoostHub increase yield? No live APY, wallet lookups, or transactions. Don’t send passwords, seed phrases, or private keys.';
    case 'about':return 'CurveYield AI answers questions from the public CurveYield docs. It doesn’t look up live rates or wallets, remember your public chats, or execute transactions.';
    case 'status':return 'Public documentation Q&A is '+(aiReady?'enabled.':'temporarily unavailable.')+' No live APY, wallet lookups, or transactions.';
    }
