@@ -1,0 +1,25 @@
+name: Bridge keeper dry-run checks
+on:
+  pull_request:
+    paths:
+      - bridge-keeper/**
+      - .github/workflows/bridge-keeper-ci.yml
+  push:
+    branches: [bridge-keeper-dry-run]
+    paths:
+      - bridge-keeper/**
+      - .github/workflows/bridge-keeper-ci.yml
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: node --test bridge-keeper/admission.test.mjs bridge-keeper/orbit-readonly.test.mjs
