@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test} from 'node:test';
+import {registerHooks} from 'node:module';
+import assert from 'node:assert/strict';
+import {DAO,BOT,WEBHOOK} from './yabadabo-rollout.mjs';
+
+const hook=registerHooks({resolve(specifier,ctx,next){
+  if(specifier==='cloudflare:workers')
+    return {url:'data:text/javascript,export class DurableObject {constructor(ctx,env){this.ctx=ctx;this.env=env;}}',shortCircuit:true};
+  return next(specifier,ctx);
+}});
+const {default:worker}=await import('./yabadabo-rollout-worker.mjs');
+hook.deregister();
+const secret='g'.repeat(40);
+function fixture({pilot=true}={}){
+  const hits=[];
+  const env={YABADABA_GROUP_ID:DAO,YABADABA_WEBHOOK_SECRET:secret,YABADABA_STATUS_KEY:'s'.repeat(40),
+    YABADABO_ROLLOUT_MODE:pilot?'pilot':'observe',YABADABA_OBSERVER:{getByName(group){
+      assert.equal(group,DAO);
+      return {async fetch(url,{body}={}){
+        const path=new URL(url).pathname;
+        hits.push(path);
+        if(path==='/connection')return Response.json({bot:BOT,status:'registered'});
+        if(path==='/preview')return Response.json({ok:true});
+        if(path==='/rollout-update'){
+          assert.equal(JSON.parse(body).message.chat.id,Number(DAO));return new Response(null,{status:204});
+        }
+        if(path==='/rollout-status')return Response.json({mode:'pilot',delivery:{count:1}});
+        throw Error('Unexpected route');
+      }};
+    }}};
+  return {hits,env};
+}
+const update=(chat=DAO)=>({update_id:42,message:{chat:{id:Number(chat),type:'supergroup'},
+  date:Math.floor(Date.now()/1000),message_id:42,from:{id:88,is_bot:false},text:'Hello CurveYield'}});
+const send=(body=update(),key=secret)=>new Request(WEBHOOK,{method:'POST',
+  headers:{'Content-Type':'application/json','X-Telegram-Bot-Api-Secret-Token':key},body:JSON.stringify(body)});
+test('Worker pilot rejects bad auth and unrelated chats before rollout dispatch',async()=>{
+  const f=fixture();
+  assert.equal((await worker.fetch(send(update(),'z'.repeat(40)),f.env)).status,401);
+  assert.deepEqual(f.hits,[]);
+  assert.equal((await worker.fetch(send(update('-1001234567890')),f.env)).status,204);
+  assert.equal(f.hits.includes('/rollout-update'),false);
+  assert.equal((await worker.fetch(send(),f.env)).status,204);
+  assert.equal(f.hits.filter(x=>x==='/rollout-update').length,1);
+});
+test('observer remains observe-only and readiness is authenticated',async()=>{
+  const f=fixture({pilot:false});
+  assert.equal((await worker.fetch(send(),f.env)).status,204);
+  assert.equal(f.hits.includes('/rollout-update'),false);
+  const url=new URL('/rollout-status',WEBHOOK);
+  assert.equal((await worker.fetch(new Request(url),f.env)).status,401);
+  const protectedStatus=await worker.fetch(new Request(url,{headers:{'X-Setup-Key':'s'.repeat(40)}}),f.env);
+  assert.equal((await protectedStatus.json()).delivery.count,1);
+});
