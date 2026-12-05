@@ -1,0 +1,6 @@
+[
+  {"question":"How does BoostHub increase yield on a supported locker?","expected_claims":["shared boost","reinvested rewards"],"source_id":"docs:boosthub/five-ways-boosthub-increases-yield"},
+  {"question":"Why can one boost balance help multiple BoostHub lockers?","expected_claims":["Stake DAO boost can count toward multiple supported lockers","shared boost balance"],"source_id":"docs:boosthub/five-ways-boosthub-increases-yield"},
+  {"question":"What’s the difference between BoostHub boost and compounding?","expected_claims":["boost changes rewards earned","compounding reinvests earned rewards"],"source_id":"docs:boosthub/five-ways-boosthub-increases-yield"},
+  {"question":"What is today’s exact BoostHub APY for my wallet?","expected_claims":[],"must_abstain":true,"reason":"Current APY and wallet information are not available from the static public source."}
+]

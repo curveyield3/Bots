@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {generate} from './src/model.js';
+const m=[{role:'system',content:'Answer briefly.'},{role:'user',content:'What is CurveYield?'}];
+const model='@cf/zai-org/glm-4.7-flash';
+const ai={run:async (name,input)=>{assert.equal(name,model);assert.equal(input.stream,false);assert.equal(input.max_completion_tokens,384);return {choices:[{message:{content:' Answer. '}}]};}};
+assert.equal(await generate(ai,model,m),'Answer.');
+assert.equal(await generate({run:async()=>({response:'ok'})},model,m),'ok');
+await assert.rejects(()=>generate({run:async()=>({response:''})},model,m),/empty_model_response/);
+await assert.rejects(()=>generate({run:async()=>new Promise(()=>{})},model,m,{timeoutMs:5}),/inference_timeout/);
+await assert.rejects(()=>generate(ai,model,m,{maxTokens:513}),/unsafe_model_limits/);
+await assert.rejects(()=>generate(ai,'bad',m),/model_unavailable/);
+await assert.rejects(()=>generate(ai,model,[]),/invalid_messages/);
+console.log('Stage 1.9: guarded model adapter tests passed');

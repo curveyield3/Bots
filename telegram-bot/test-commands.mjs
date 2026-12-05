@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {commandReply} from './src/commands.js';
+const e={BOT_USERNAME:'CurveYieldCommunityBot',AI_MODEL:'mock',AI:{run(){}}};
+assert.match(commandReply('start',e),/community bot/);
+assert.match(commandReply('help',e),/\/help@CurveYieldCommunityBot/);
+for(const c of ['start','help','about','status'])assert.match(commandReply('help',e),new RegExp('/'+c));
+assert.match(commandReply('about',e),/don’t look up wallets or transactions/);
+assert.match(commandReply('status',e),/limited to private testing/);
+assert.match(commandReply('status',{}),/temporarily unavailable/);
+assert.equal(commandReply('unknown',e),null);
+console.log('Stage 1.11: 10 static command tests passed');
+
+const publicEnv={BOT_USERNAME:'CurveYieldCommunityBot',PUBLIC_DOCS_QA:'1'};
+const startPublic=commandReply('start',publicEnv),helpPublic=commandReply('help',publicEnv);
+assert.match(startPublic,/public docs/);
+assert.match(startPublic,/How does BoostHub increase yield\?/);
+assert.match(helpPublic,/\/ask@CurveYieldCommunityBot/);
+assert.match(helpPublic,/No live APY, wallet lookups, or transaction execution/);
+assert.match(helpPublic,/Never send passwords, seed phrases, or private keys/);
+assert.match(helpPublic,/\/tx fraxtal/);
+assert.doesNotMatch(commandReply('help',{...publicEnv,PUBLIC_FRAXTAL_RECEIPTS:'0'}),/\/tx fraxtal/);
+assert(startPublic.length<250&&helpPublic.length<300);
+console.log('Public Telegram onboarding review: concise examples and group invocation stayed compatible');

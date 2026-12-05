@@ -1,0 +1,16 @@
+import {DatabaseSync} from 'node:sqlite';
+import assert from 'node:assert/strict';
+import {createRecentWindow,recentWindowRetentionMs} from './src/recent-window.js';
+const db=new DatabaseSync(':memory:');
+const sql={exec(query,...args){if(/^\s*select/i.test(query)){const rows=db.prepare(query).all(...args);return{toArray:()=>rows};}db.prepare(query).run(...args);}};
+const state=createRecentWindow(sql);
+assert.deepEqual(state.list(100),[]);
+for(let i=0;i<8;i++)state.append('user '+i,'assistant '+i,100+i);
+const rows=state.list(110);assert.equal(rows.length,10);
+assert.deepEqual([rows[0].role,rows[0].content,rows.at(-1).content],['user','user 3','assistant 7']);
+assert.throws(()=>state.append('x'.repeat(1201),'y',110),/invalid_bounded_turn/);
+assert.throws(()=>state.append('','y',110),/invalid_bounded_turn/);
+assert.equal(state.purge(110),103);
+assert.deepEqual(state.list(110+recentWindowRetentionMs),[]);
+db.close();
+console.log('Stage 1.14: real SQLite retained the newest five turns, bounded input, and expired old rows');

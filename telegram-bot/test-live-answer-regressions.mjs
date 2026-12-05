@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import release from './.wrangler/knowledge-refresh/release.json' with {type:'json'};
+import {answerKnowledge} from './src/knowledge-answer.js';
+const q='How does shared boost work, and do I need to lock SDT separately?';
+const e={KNOWLEDGE_ACTIVE_GENERATION:release.generation,AI:{run(){assert.fail('canonical answer should not call the model');}}};
+const r=await answerKnowledge(e,q);
+assert.equal(r.modelCalled,false);assert.equal(r.sourceCount,1);
+assert.match(r.answer,/pools Stake DAO’s boost/);assert.match(r.answer,/don’t need to acquire and lock a separate SDT position/);
+assert.match(r.answer,/particular locker and gauge/);assert.match(r.answer,/boosthub\/five-ways-boosthub-increases-yield\.md/);
+assert.doesNotMatch(r.answer,/rent|merchant|curveyield-vlsdt/i);
+assert.equal((await answerKnowledge({...e,KNOWLEDGE_ACTIVE_GENERATION:'docs-00000000000000000000'},q)).sourceCount,0);
+console.log('Live answer regression: shared BoostHub boost is no longer conflated with Boost Merchant rentals');

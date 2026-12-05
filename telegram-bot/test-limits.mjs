@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {admitModel,runtimeLimits} from './src/limits.js';
+let calls=0,key;
+const env={MAX_INPUT_CHARS:'400',MAX_OUTPUT_TOKENS:'200',RATE_LIMIT_PER_MINUTE:'4',USER_RATE_LIMITER:{limit:async x=>{key=x.key;return{success:++calls<=4};}}};
+const input=text=>({text,chat:{id:-12},from:{id:7}});
+assert.equal((await admitModel(env,input('a'.repeat(401)))).code,'input_too_large');
+assert.equal(calls,0);
+for(let i=0;i<4;i++)assert.equal((await admitModel(env,input('hi'))).ok,true);
+assert.equal((await admitModel(env,input('hi'))).code,'rate_limit');
+assert.equal(key,'chat:-12:user:7');
+assert.equal((await admitModel({},input('hi'))).code,'limiter_unavailable');
+assert.deepEqual(runtimeLimits({MAX_OUTPUT_TOKENS:'9999'}),{input:1200,output:384,rate:4});
+console.log('Stage 1.13: input, output, rate and fail-closed checks passed');

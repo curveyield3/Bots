@@ -1,0 +1,12 @@
+# Phase 4 read-only prototype
+Stage 4.1 pins two evidenced Fraxtal contracts, their exact current roles, deployment receipts and one read-only selector each. The target resolver never accepts raw addresses or writes.
+Stage 4.2 verifies chain ID 252 and the hash of block 44,816,199 before reading; timeouts, provider failover and response-size bounds fail closed. Fraxtal public RPC plus the published Tenderly backup are allowlisted; no API key is required. Main endpoint was tested; fallback was exercised with mocks.
+Stages 4.3–4.4 expose just one local prototype tool, get_protocol_configuration. It returns the evidenced value, block and provenance, clearly labeled as a pinned reading rather than live. The two proof getters were checked against Fraxtal RPC and a second independent client. The tool is not wired to Telegram or the model and does not alter production. No live APY or wallet lookups. More protocol read tools require verified sources and per-tool evidence.
+
+Stage 4.6 foundation: checked one successful and one failed real public Fraxtal receipt using explicit chain validation and canonical block binding. The draft reports status without inventing a cause or interpreting a receipt as a verified business result. Balances, allowances, incident correlation, and full troubleshooting are not yet wired. Phase 4.5 external data providers are deliberately deferred until needed; live APY remains separately owned. No change to the public Telegram deployment.
+
+Receipt inclusion additionally requires the transaction and receipt to agree on the transaction index and the canonical block to contain that exact hash at that index. The stronger check passed on the public Fraxtal success case at block 44,013,954 and in offline tests for a missing hash, wrong index, mismatched receipt and a failed status. An absent or oversized block response remains unverified, not success or failure.
+
+The live Telegram bot now accepts `/tx fraxtal <public transaction hash>` in direct messages only. The known transaction at block 44,013,954 returned a succeeded receipt and the matching Fraxscan URL in Telegram. The tool never guesses a failure cause, executes transactions, reads wallets, or sends raw calldata. This is a receipt checker, not a complete diagnosis of the surrounding balances or allowances.
+
+A second production Telegram check returned failure at block 44,813,883 and the exact matching Fraxscan URL, without giving an unverified cause. The live public documentation answer path was checked separately.

@@ -1,0 +1,7 @@
+# Phase 6–7 candidate
+
+The operator commands accept only the configured numeric Telegram owner in a matching private DM. Forwarded, bot, group, missing-configuration, disabled, and unmatched commands cannot invoke the operator object. The only approved operation presently exposed is a read-only monitoring diagnostic. Its proposal expires within five minutes, consumes one durable claim, and records the result against the current incident ledger. It does not sign or submit transactions, fetch selected URLs, change runtime state, or grant agent permissions. The dashboard omits conversation memory and secrets.
+
+Phase 7 adds bounded recent message context, preserves the existing primary model, and defaults to no secondary model. An allowlisted optional secondary may run once for documentation generation, only after an eligible upstream failure and another admitted budget reservation. Rate limits, unknown failures, local timeouts and a closed budget do not trigger fallback. Tracker counters are internal request limits, not a monetary cost guarantee.
+
+Local acceptance: owner-bound operator webhook, duplicate update, explicit verified diagnostic, stale evidence, budget concurrency and UTC rollover, guard retention and fallback cases. This draft changes no production configuration. Operator enablement, controlled live dashboard/usability, and representative community/citation acceptance must be verified before declaring Phases 6–7 complete.

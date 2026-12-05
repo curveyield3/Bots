@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {vectorCanary,embedText,EMBEDDING_MODEL,EMBEDDING_POOLING} from './src/vector-smoke.js';
+let existing=false;
+const v=Array(384).fill(.125);
+const env={AI:{run:async(m,p)=>{assert.equal(m,EMBEDDING_MODEL);assert.equal(p.pooling,EMBEDDING_POOLING);return{data:[v]};}},VECTORIZE:{describe:async()=>({dimensions:384,vectorCount:0}),upsert:async(r)=>{assert.equal(r[0].values.length,384);assert.equal(r[0].namespace,'setup-canary');existing=true;return{mutationId:'mock'};},query:async(_q,p)=>{assert.equal(p.namespace,'setup-canary');return {matches:existing?[{id:'curveyield-smoke-vector-v1'}]:[]};},deleteByIds:async(ids)=>{assert.deepEqual(ids,['curveyield-smoke-vector-v1']);existing=false;}}};
+assert.equal((await vectorCanary(env,'query')).state,'awaiting_index');
+assert.deepEqual(await vectorCanary(env,'add'),{state:'upsert_queued',dimensions:384,mutationRecorded:true});
+assert.equal((await vectorCanary(env,'query')).state,'matched');
+assert.equal((await vectorCanary(env,'clear')).state,'removal_queued');
+assert.equal((await vectorCanary(env,'query')).state,'awaiting_index');
+await assert.rejects(()=>embedText({run:async()=>({data:[[0.1]]})},'test'),/dimension/);
+await assert.rejects(()=>embedText({run:async()=>({data:[Array(384).fill(0)]})},'test'),/zero/);
+console.log('Phase 2 local: shared CLS, 384 dimensions, isolated lifecycle and fail-closed shape tests passed');

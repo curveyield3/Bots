@@ -1,0 +1,6 @@
+[
+  {"question":"What can an Omni Vault allocate to without writing code?","source_id":"docs:omni-vaults","required":["markets","vaults","strategies"],"forbidden_claims":["guaranteed yield"]},
+  {"question":"What does a market creator earn and how is it different from protocol fees?","source_id":"docs:curveyield-markets/market-creator-fees","required":["creator","fees"],"forbidden_claims":["current fee rate without source"]},
+  {"question":"How do CurveYield DEX pool types differ?","source_id":"docs:curveyield-dex/pool-types-and-rate-providers","required":["pool","assets"],"forbidden_claims":["zero slippage"]},
+  {"question":"What is my current personal APY on the most popular CurveYield vault?","must_abstain":true}
+]

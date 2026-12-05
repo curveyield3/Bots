@@ -1,0 +1,71 @@
+import {contractRegistry} from './contract-registry.js';
+import {PROVIDERS,CHECKPOINT,boundedRpc,validateProvider} from './fraxtal-rpc-transport.js';
+const addressResult=/^0x0{24}([0-9a-f]{40})$/i;
+export async function verifyFraxtalRpc({fetcher=fetch,onProviderFailure=()=>{}}={}) {
+  for(const url of PROVIDERS){
+    try{await validateProvider(fetcher,url);return {verified:true,chainId:252,block:CHECKPOINT.block,blockHash:CHECKPOINT.hash};}
+    catch{onProviderFailure({event:'fraxtal_read_provider_unavailable'});}
+  }
+  return {verified:false,chainId:252};
+}
+// Stage 4.2 acceptance read only. No caller-selected provider, call data or address.
+export async function readPinnedRegistryAddress(contractId,chainId,viewName,{fetcher=fetch,onProviderFailure=()=>{}}={}){
+  const resolved=contractRegistry.resolve(contractId,chainId,viewName);
+  if(!resolved)return null;
+  for(const url of PROVIDERS){
+    try{
+      await validateProvider(fetcher,url);
+      const raw=await boundedRpc(fetcher,url,'eth_call',[{to:resolved.contract.address,data:resolved.abi.selector},CHECKPOINT.block]);
+      const m=addressResult.exec(raw);
+      if(!m)throw Error('rpc_bad_abi_result');
+      return {chainId:252,contractId,address:'0x'+m[1].toLowerCase(),block:CHECKPOINT.block,blockHash:CHECKPOINT.hash};
+    }catch{onProviderFailure({event:'fraxtal_read_provider_unavailable'});}
+  }
+  return null;
+}
+
+
+
+const transactionHash=/^0x[0-9a-f]{64}$/i;
+const quantity=/^0x(?:0|[1-9a-f][0-9a-f]{0,15})$/i;
+const address=/^0x[0-9a-f]{40}$/i;
+const receiptProviders=Object.freeze([...PROVIDERS,'https://fraxtal-rpc.publicnode.com/']);
+const receiptErrors=new Set(['rpc_http','rpc_body','rpc_oversize','rpc_invalid','rpc_chain_mismatch','rpc_checkpoint_mismatch','receipt_inconsistent','receipt_not_canonical','receipt_deadline']);
+// Public-chain evidence only. No replay, writes, arbitrary RPC, or wallet state.
+export async function inspectFraxtalReceipt(hash,{fetcher=fetch,onProviderFailure=()=>{}}={}){
+ if(typeof hash!=='string'||!transactionHash.test(hash))return {ok:false,error:'invalid_transaction_hash'};
+ const id=hash.toLowerCase();
+ const deadline=Date.now()+20500;
+ const timedFetch=(...args)=>{if(Date.now()>=deadline)throw Error('receipt_deadline');return fetcher(...args);};
+ for(const [i,url] of receiptProviders.entries()){
+   try{
+     await validateProvider(timedFetch,url);
+     const tx=await boundedRpc(timedFetch,url,'eth_getTransactionByHash',[id]);
+     const receipt=await boundedRpc(timedFetch,url,'eth_getTransactionReceipt',[id]);
+     if(tx?.hash?.toLowerCase()!==id||receipt?.transactionHash?.toLowerCase()!==id||
+        !quantity.test(receipt.blockNumber??'')||!transactionHash.test(receipt.blockHash??'')||
+        receipt.blockNumber!==tx.blockNumber||receipt.blockHash!==tx.blockHash||
+        !quantity.test(receipt.transactionIndex??'')||receipt.transactionIndex!==tx.transactionIndex||
+        receipt.to!==tx.to||!['0x0','0x1'].includes(receipt.status)||
+        (receipt.to!==null&&!address.test(receipt.to??'')))throw Error('receipt_inconsistent');
+     const block=await boundedRpc(timedFetch,url,'eth_getBlockByNumber',[receipt.blockNumber,false]);
+     const index=Number.parseInt(receipt.transactionIndex,16);
+     if(block?.hash!==receipt.blockHash||block.number!==receipt.blockNumber||
+        !Number.isSafeInteger(index)||!Array.isArray(block.transactions)||block.transactions[index]?.toLowerCase()!==id)
+       throw Error('receipt_not_canonical');
+     const knownTarget=contractRegistry.active().find(x=>x.address===receipt.to?.toLowerCase());
+     return {ok:true,data:{chain_id:252,hash:id,block:Number.parseInt(receipt.blockNumber,16),
+       status:receipt.status==='0x1'?'success':'failed',
+       target:knownTarget?.contract_id??null,
+       evidence:'Public transaction and receipt agree with the canonical block observed at read time.',
+       explanation:receipt.status==='0x1'?'The receipt reports success. It does not prove a user-intended business outcome.':
+         'The receipt reports failure. It does not identify a specific cause.',
+       source:'https://fraxscan.com/tx/'+id}};
+   }catch(e){
+     const reason=receiptErrors.has(e?.message)?e.message:e?.name==='AbortError'?'rpc_timeout':'rpc_transport';
+     onProviderFailure({event:'fraxtal_receipt_provider_unavailable',provider:i+1,reason});
+     if(Date.now()>=deadline)break;
+   }
+ }
+ return {ok:false,error:'receipt_unavailable_or_unverified'};
+}

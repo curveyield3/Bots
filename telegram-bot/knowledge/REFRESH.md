@@ -1,0 +1,6 @@
+# Controlled knowledge refresh
+- Approved source snapshot: only current items in the checked-in registry. History and bad-version hits are never treated as current.
+- Prepare and review before publishing: run snapshot-registry, prepare-refresh, then build-refresh-release. A changed hash fails ingestion until the registry is re-reviewed. Model, tokenizer and CLS pooling are consistent.
+- Each release has an isolated namespace and IDs salted with that release. Identical releases are idempotent. Do not mix current and superseded material. Do not point the Worker to an unverified generation.
+- Ingest bounded batches through one private admin path. Verify every ID and several known questions before activation. Keep previous generation metadata for rollback. Remove superseded vectors only after readback succeeds and the activation is confirmed.
+Build sequence: npm ci, npm run knowledge:prepare, npm run knowledge:release, npm test, npm run preflight. The generated release is intentionally ignored by Git. Only public registered snapshots are ingested. The first rollout path requires a runtime check that the authorized Telegram test group contains exactly the owner and bot. Active answer traffic remains on the previous known-good namespace until verification passes.

@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {checkPublicFrontend,updateFrontendMonitor,sampleFrontendAlarm} from './src/frontend-monitor.js';
+const html=(body,status=200)=>new Response(body,{status,headers:{'content-type':'text/html; charset=utf-8'}});
+const first=await checkPublicFrontend({fetcher:async(url,request)=>{assert.equal(url,'https://curveyield.com/');assert.equal(request.redirect,'manual');return html('<html><title>CurveYield - More Yield</title></html>');}});
+assert.deepEqual(first,{ok:true,reason:'expected_title'});
+assert.equal((await checkPublicFrontend({fetcher:async()=>html('<title>CurveYield \u2014 More Yield</title>')})).ok,true);
+assert.equal((await checkPublicFrontend({fetcher:async()=>html('proxy error',503)})).reason,'http_status');
+assert.equal((await checkPublicFrontend({fetcher:async()=>html('<title>Lookalike</title>')})).reason,'title_missing');
+assert.equal((await checkPublicFrontend({fetcher:async()=>html(' '.repeat(8192)+'<title>CurveYield - More Yield</title>')})).reason,'title_missing');
+assert.equal((await checkPublicFrontend({timeoutMs:10,fetcher:async(_,r)=>new Promise((_,reject)=>r.signal.addEventListener('abort',reject,{once:true}))})).reason,'timeout');
+let state;const steps=[];for(const sample of [true,true,false,true,false,false,true,true]){state=updateFrontendMonitor(state,sample);if(state.transition)steps.push(state.transition);}
+assert.deepEqual(steps,['healthy','unhealthy','healthy']);
+let calls=0;
+const logs=[],stateMap=new Map(),storage={get:async k=>stateMap.get(k),put:async(k,v)=>stateMap.set(k,v)};
+const prefs={probe:async()=>{calls++;return {ok:true,reason:'expected_title'};},log:row=>logs.push(JSON.parse(row))};
+const slot=Date.parse('2026-12-05T05:00:00Z');
+assert.equal(await sampleFrontendAlarm(storage,slot,prefs),true);
+assert.equal(await sampleFrontendAlarm(storage,slot+100,prefs),false);
+assert.equal(await sampleFrontendAlarm(storage,slot-600000,prefs),false);
+assert.equal(await sampleFrontendAlarm(storage,slot+600000,prefs),true);
+assert.equal(calls,2);assert.equal(logs.at(-1).state,'healthy');
+console.log('Frontend monitor: exact target, bounded expected-page read, timeout, and two-sample incident/recovery passed');
