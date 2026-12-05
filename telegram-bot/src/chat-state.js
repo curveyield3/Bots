@@ -1,3 +1,4 @@
+import {reserveMonitorDigest} from './monitor-digest-delivery.js';
 import {reservePublicSlot} from './public-qa.js';
 import {reserveAmbientSlot} from './ambient-relevance.js';
 import {DurableObject} from 'cloudflare:workers';
@@ -38,6 +39,10 @@ export class TelegramChatState extends DurableObject {
     }
     const oldest=this.window.purge();
     if(oldest!==null)await this.ctx.storage.setAlarm(oldest+recentWindowRetentionMs);
+  }
+  async reserveMonitorDigest(updateId){
+    if(this.ctx.id.name!==heartbeatObject)return false;
+    return this.ctx.storage.transactionSync(()=>reserveMonitorDigest(this.ctx.storage.sql,updateId));
   }
   async readMonitorIncidents(){
     if(this.ctx.id.name!==heartbeatObject)return null;

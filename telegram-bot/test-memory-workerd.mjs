@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 
 const fixture = `
 import { TelegramChatState } from "./chat-state.js";
+import { heartbeatObject } from './scheduled-heartbeat.js';
 import { durableMemoryScope, recentChatObjectName } from "./memory-scope.js";
 import { compileRollingSummary, saveRollingSummary, readRollingTopics, resolveTopicReference, purgeExpiredSummary } from "./rolling-summary.js";
 import { simulatePrivateRollingSummary } from './rolling-summary-canary.js';
@@ -17,6 +18,7 @@ export default { async fetch(request, env) {
   const message = {chat:{id,type:id>0?'private':'group'},from:{id:11}};
   const scope = await durableMemoryScope(message,{privateGroupId:-11,privateUserId:11,secret:'23'.repeat(32)});
   const chat = env.TELEGRAM_CHAT_STATE.getByName(recentChatObjectName(message));
+  if(task==='monitor-reserve')return Response.json(await env.TELEGRAM_CHAT_STATE.getByName(heartbeatObject).reserveMonitorDigest(updateId));
   if(task==='public-slot')return Response.json(await env.TELEGRAM_CHAT_STATE.getByName('public-docs-budget:v1').reservePublicQuery());
   if(task==='ambient-slot')return Response.json(await env.TELEGRAM_CHAT_STATE.getByName('ambient:v1:'+id).reserveAmbientResponse());
   if(task==='group-note-seed'||task==='group-note-read'){
@@ -63,7 +65,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
     modules:[
       module('memory-test-fixture.js',fixture),
       module('../knowledge/contracts-fraxtal.json','export default '+readFileSync(resolve('knowledge/contracts-fraxtal.json'),'utf8')),
-      ...['chat-state.js','scheduled-heartbeat.js','frontend-monitor.js','rpc-monitor.js','markets-config-monitor.js','boosthub-market-monitor.js','monitor-incidents.js','contract-registry.js','fraxtal-rpc-transport.js','recent-window.js','memory-scope.js','rolling-summary.js','rolling-summary-canary.js','dm-memory-command.js','user-memory.js','user-memory-canary.js','group-events.js','ambient-relevance.js','public-qa.js'].map(name=>module(name,readFileSync(resolve('src',name),'utf8')))
+      ...['chat-state.js','scheduled-heartbeat.js','frontend-monitor.js','rpc-monitor.js','markets-config-monitor.js','boosthub-market-monitor.js','monitor-incidents.js','monitor-digest-delivery.js','contract-registry.js','fraxtal-rpc-transport.js','recent-window.js','memory-scope.js','rolling-summary.js','rolling-summary-canary.js','dm-memory-command.js','user-memory.js','user-memory-canary.js','group-events.js','ambient-relevance.js','public-qa.js'].map(name=>module(name,readFileSync(resolve('src',name),'utf8')))
     ],
     compatibilityDate:'2026-12-01',
     d1Databases:{BOT_MEMORY_DB:'00000000-64c0-4829-a448-59d1f083118a'},
@@ -85,7 +87,12 @@ try {
     assert.equal(response.status,200);
     return response.json();
   };
-  assert.equal((await dispatch('canary',-11)).answer,'BoostHub: What about its boosted rewards?');
+  const monitorAttempts=await Promise.all(Array.from({length:8},()=>dispatch('monitor-reserve',-11,Date.now(),null,916001)));
+ assert.equal(monitorAttempts.filter(Boolean).length,1);
+ assert.equal(await dispatch('monitor-reserve',-11,Date.now(),null,916001),false);
+ assert.equal(await dispatch('monitor-reserve',-11,Date.now(),null,916002),true);
+ console.log('Distinct digest events admitted once by the real Durable Object SQLite implementation.');
+ assert.equal((await dispatch('canary',-11)).answer,'BoostHub: What about its boosted rewards?');
   assert.deepEqual(await dispatch('canary',-12),null);
   assert.deepEqual(await dispatch('canary',11),null);
   assert.equal((await db.prepare('SELECT count(*) AS n FROM chat_scopes').first()).n,0);

@@ -1,3 +1,4 @@
+import {freshMonitorRequest} from './monitor-digest-delivery.js';
 import {publicBotRequest,screenPublicQuestion,admitPublicQuestion} from './public-qa.js';
 import {executePublicReceiptTool} from './protocol-receipt-tool.js';
 import {runScheduledHeartbeat,heartbeatObject} from './scheduled-heartbeat.js';
@@ -111,14 +112,20 @@ export async function webhook(r,e,ctx){
     const monitorCommand=typeof m?.text==='string'&&/^\/monitor_(start|stop|status)@([a-z0-9_]+)$/i.exec(m.text.trim());
     if(monitorCommand&&ctx&&monitorCommand[2].toLowerCase()===String(e.BOT_USERNAME).toLowerCase()&&
        e.TEST_GROUP_ID&&String(m.chat?.id)===String(e.TEST_GROUP_ID)){
-      if(!await reserveUpdate(e.BOT_ID,u.update_id,{origin:new URL(r.url).origin}))return json({ok:true});
+      const action=monitorCommand[1].toLowerCase();
+      if(action==='status'){
+        if(!freshMonitorRequest(m))return json({ok:true});
+      }else if(!await reserveUpdate(e.BOT_ID,u.update_id,{origin:new URL(r.url).origin}))return json({ok:true});
       ctx.waitUntil((async()=>{
         try{
           if(!await confirmedPrivatePair(e,m))return;
-          const action=monitorCommand[1].toLowerCase();
           if(action==='status'){
-            const ledger=await e.TELEGRAM_CHAT_STATE.getByName(heartbeatObject).readMonitorIncidents();
-            await reply(e,m,ledger?renderIncidentDigest(ledger):'Monitoring status is unavailable.');return;
+            const state=e.TELEGRAM_CHAT_STATE.getByName(heartbeatObject);
+            if(!await state.reserveMonitorDigest(u.update_id))return;
+            const ledger=await state.readMonitorIncidents();
+            await reply(e,m,ledger?renderIncidentDigest(ledger):'Monitoring status is unavailable.',
+              (url,init)=>fetch(url,{...init,signal:AbortSignal.timeout(5500)}));
+            return;
           }
           const enabled=action==='start';
           const result=await e.TELEGRAM_CHAT_STATE.getByName(heartbeatObject).setMonitorHeartbeat(enabled);
