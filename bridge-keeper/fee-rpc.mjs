@@ -5,7 +5,7 @@ const q=/^0x(?:0|[1-9a-f][0-9a-f]*)$/i;
 const addr=/^0x[0-9a-f]{40}$/i;
 const same=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.toLowerCase()===b.toLowerCase();
 const pending=reason=>({status:'pending',reason,feeTransfers:null});
-export async function readNativeFeeEvidence(txHash,{fetcher=fetch,timeoutMs=6500}={}){
+export async function readNativeFeeEvidence(txHash,{fetcher=fetch,timeoutMs=6500,privateTraceRpc}={}){
  if(!h.test(txHash??''))throw new Error('invalid transaction hash');
  const rpc=async(method,params)=>{
   const r=await fetcher(BRIDGE.childRpc,{method:'POST',redirect:'error',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(timeoutMs)});
@@ -22,7 +22,19 @@ export async function readNativeFeeEvidence(txHash,{fetcher=fetch,timeoutMs=6500
   const block=await rpc('eth_getBlockByNumber',[receipt.blockNumber,false]);
   if(!same(block?.hash,receipt.blockHash)||block.number!==receipt.blockNumber)return pending('noncanonical_receipt');
   let trace;
-  try{trace=await rpc('debug_traceTransaction',[txHash,{tracer:'callTracer',timeout:'5s',tracerConfig:{onlyTopCall:false,withLog:false}}]);}
+  try{
+    const traceArgs=[txHash,{tracer:'callTracer',timeout:'5s',tracerConfig:{onlyTopCall:false,withLog:false}}];
+    if(privateTraceRpc!==undefined){
+      if(typeof privateTraceRpc!=='function'||await privateTraceRpc('eth_chainId',[])!==BRIDGE.childChain)return pending('private_trace_chain_mismatch');
+      const privateBlock=await privateTraceRpc('eth_getBlockByNumber',[receipt.blockNumber,false]);
+      const privateReceipt=await privateTraceRpc('eth_getTransactionReceipt',[txHash]);
+      if(!same(privateBlock?.hash,receipt.blockHash)||privateBlock?.number!==receipt.blockNumber||
+         !same(privateReceipt?.transactionHash,txHash)||!same(privateReceipt?.blockHash,receipt.blockHash)||
+         !same(privateReceipt?.from,receipt.from)||!same(privateReceipt?.to,receipt.to)||privateReceipt?.status!=='0x1')
+        return pending('private_trace_receipt_mismatch');
+      trace=await privateTraceRpc('debug_traceTransaction',traceArgs);
+    } else trace=await rpc('debug_traceTransaction',traceArgs);
+  }
   catch{return pending('canonical_trace_unavailable');}
   const [after,afterReceipt]=await Promise.all([rpc('eth_getBlockByNumber',[receipt.blockNumber,false]),rpc('eth_getTransactionReceipt',[txHash])]);
   if(!same(after?.hash,receipt.blockHash)||after.number!==receipt.blockNumber||!same(afterReceipt?.transactionHash,txHash)||!same(afterReceipt?.blockHash,receipt.blockHash)||afterReceipt.blockNumber!==receipt.blockNumber||!same(afterReceipt.from,receipt.from)||!same(afterReceipt.to,receipt.to)||afterReceipt.status!=='0x1')return pending('canonical_receipt_changed');

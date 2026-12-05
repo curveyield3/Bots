@@ -16,7 +16,7 @@ export async function validatePaidCydSource({claim,storedEnvelope,keys,sourceInc
  equal(keeperFeeReceiver,nativeCydWithdrawPolicy.safe))return null;
  const route={...nativeCydWithdrawPolicy,maxFeeWei};
  const quote=verifyOfflineQuote(storedEnvelope,{keys,route,sourceInclusionTime});
- if(!quote||!equal(quote.recipient,claim.recipient)||quote.amount!==claim.amount)return null;
+ if(!quote||!equal(quote.sender,claim.sender)||!equal(quote.recipient,claim.recipient)||quote.amount!==claim.amount)return null;
  const trace=await readFees(claim.sourceHash);
  if(trace?.status!=='read_only_evidence'||trace.chainId!==7333||!equal(trace.txHash,claim.sourceHash)||
    !equal(trace.blockHash,claim.sourceBlock)||!Array.isArray(trace.feeTransfers))return null;

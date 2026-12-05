@@ -102,7 +102,7 @@ export async function inspectAutomaticClaim({sourceHash,keeper,confirmationBlock
     parent('eth_getBlockByNumber',[pFinal.number,false]),child('eth_getBlockByNumber',[r.blockNumber,false])]);
   if(!hash(now)||BigInt(now)!==0n||!eq(pAgain?.hash,pFinal.hash)||!checkedReceiptBlock(cAgain,r,sourceHash))return pending('already-claimed-or-canonicality-changed');
   return result('verified-unsigned-claim',{asset:m.asset,sourceHash,sourceBlock:r.blockHash,messageHash:m.messageHash,
-    index:m.index.toString(),recipient:m.recipient,amount:m.amount.toString(),confirmedRoot:root,
+    index:m.index.toString(),sender:m.from,recipient:m.recipient,amount:m.amount.toString(),confirmedRoot:root,
     transaction:{chainId:42161,to:BRIDGE.outbox,data,value:'0x0',from:keeper}});
  }catch{return pending('rpc-proof-or-simulation-failed');}
 }

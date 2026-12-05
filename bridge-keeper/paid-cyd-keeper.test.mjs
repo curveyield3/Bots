@@ -6,7 +6,7 @@ import {validatePaidCydSource as verify,nativeCydWithdrawPolicy as rule} from '.
 import {sealOfflineQuote} from './quote-envelope.mjs';
 const hash=(c)=>'0x'+c.repeat(64), addr=(c)=>'0x'+c.repeat(40), keeper=addr('1'), receiver=addr('2'), to=addr('3'), sender=addr('4');
 const sourceHash=hash('1'), sourceBlock=hash('2'), messageHash=hash('3'), confirmedRoot=hash('4');
-const c={status:'verified-unsigned-claim',asset:'CYD',sourceHash,sourceBlock,messageHash,confirmedRoot,recipient:to,amount:'15',
+const c={status:'verified-unsigned-claim',asset:'CYD',sourceHash,sourceBlock,messageHash,confirmedRoot,sender,recipient:to,amount:'15',
  transaction:{chainId:42161,to:BRIDGE.outbox,from:keeper,value:'0x0',data:'0x08635a9501'}};
 const now=1000;
 const q={quoteId:'f'.repeat(32),routeId:rule.id,routeRevision:rule.revision,sourceChainId:7333,destinationChainId:42161,sourceGateway:rule.sourceGateway,
