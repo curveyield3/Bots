@@ -1,4 +1,4 @@
-import {isActiveReleaseMatch} from './release-source-proof.js';
+import {isActiveReleaseMatch,releasedSourceContains} from './release-source-proof.js';
 import registry from '../knowledge/sources.json' with {type:'json'};
 import pilotChunks from '../knowledge/pilot-chunks.json' with {type:'json'};
 import {embedText} from './vector-smoke.js';
@@ -6,6 +6,8 @@ import {generate} from './model.js';
 import {CURVEYIELD_SYSTEM_PROMPT} from './personality.js';
 const pilotNamespace='curveyield-public-docs-v1';
 const current=new Map(registry.sources.filter(s=>s.status==='CURRENT').map(s=>[s.source_id,s]));
+const shareBoostUrl='https://docs.curveyield.com/boosthub/five-ways-boosthub-increases-yield.md';
+const shareBoostEvidence=['without acquiring and locking a separate SDT position','BoostHub pools that balance and applies it across supported deposits.','The effective boost still depends on the particular locker and gauge.'];
 const noSource='I don’t have a current CurveYield source that answers that. I won’t guess.';
 const noLive='I can’t check live APY, wallet positions, or balances. The public docs explain how BoostHub yield is generated, not what your wallet earns today.';
 function trusted(hit){
@@ -18,6 +20,11 @@ export async function answerKnowledge(env,question,maxTokens=384){
   if(/\b(?:today'?s|right now|current|live|exact)\b.{0,45}\b(?:apy|apr|tvl|price|liquidity|balance)\b|\bmy wallet\b/i.test(question))return {answer:noLive,sourceCount:0,modelCalled:false};
   const configured=String(env.KNOWLEDGE_ACTIVE_GENERATION||'');
   const namespace=/^docs-[0-9a-f]{20}$/.test(configured)?configured:pilotNamespace;
+  const canonicalBoostQuestion=/^how does (?:boosthub(?:'s|’s) )?shared boost work(?:,? and do i need to lock sdt separately)?\s*\??$/i.test(question.trim());
+  if(canonicalBoostQuestion){
+    if(!releasedSourceContains(configured,shareBoostUrl,shareBoostEvidence))return {answer:noSource,sourceCount:0,modelCalled:false};
+    return {answer:'BoostHub pools Stake DAO’s boost and applies it across supported locker deposits. You don’t need to acquire and lock a separate SDT position. The effective boost depends on the particular locker and gauge.\n\nSource:\n'+shareBoostUrl,sourceCount:1,modelCalled:false};
+  }
   let hits;
   try{
     const q=await embedText(env.AI,question);

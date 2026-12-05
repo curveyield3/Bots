@@ -9,3 +9,8 @@ export function isActiveReleaseMatch(hit,generation){
   return got.sourceId===expected.sourceId&&got.version===expected.version&&got.url===expected.url&&
     got.status==='CURRENT'&&got.text===known.text;
 }
+export function releasedSourceContains(generation,url,phrases){
+  if(generation!==manifest.generation||!Array.isArray(phrases)||phrases.length===0)return false;
+  const eligible=[...chunks.values()].filter(row=>row.metadata?.url===url&&row.metadata.status==='CURRENT');
+  return phrases.every(phrase=>typeof phrase==='string'&&phrase.length>0&&eligible.some(row=>row.text.includes(phrase)));
+}
