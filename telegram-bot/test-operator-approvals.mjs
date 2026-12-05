@@ -30,4 +30,3 @@ await proposeDiagnostic(store,a,{now:NOW+300003,id:n4});
 const timeout=await approveDiagnostic(store,a,n4,()=>new Promise(()=>{}),{now:NOW+300003,clock:()=>NOW+300010,timeoutMs:5});
 assert.equal(timeout.state,'FAILED');assert.equal(timeout.reason,'diagnostic_timed_out');
 console.log('Phase 6 diagnostic: exact proposal, explicit same-actor approval, duplicate suppression, expiry, timeout, stale evidence and audit isolation verified.');
-

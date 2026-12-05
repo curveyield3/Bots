@@ -1,3 +1,4 @@
+import {isOperatorCommand,parseOperatorCommand,monitorOpsObject,operatorReply} from './operator-telegram.js';
 import {freshMonitorRequest} from './monitor-digest-delivery.js';
 import {publicBotRequest,screenPublicQuestion,admitPublicQuestion} from './public-qa.js';
 import {executePublicReceiptTool} from './protocol-receipt-tool.js';
@@ -70,6 +71,22 @@ export async function webhook(r,e,ctx){
     }
     console.info(JSON.stringify({event:'telegram_update_received',kind:u.message?'message':'other',update_id:u.update_id,service,version}));
     const m=u.message;
+    if(isOperatorCommand(m?.text)){
+      const cmd=parseOperatorCommand(m,e);
+      if(!cmd||!ctx)return json({ok:true});
+      if(!await reserveUpdate(e.BOT_ID,u.update_id,{origin:new URL(r.url).origin}))return json({ok:true});
+      ctx.waitUntil((async()=>{
+        try{
+          const result=await e.TELEGRAM_CHAT_STATE.getByName(monitorOpsObject).runPrivateMonitorDiagnostic(cmd);
+          if(!result)return;
+          const text=result.help?'Use /ops verify-monitor to propose a read-only diagnostic, or /ops audit to see your recent requests.':
+            result.audit?(result.audit.length?'Recent diagnostics:\n'+result.audit.map(x=>x.state+' '+x.id).join('\n'):'No recorded diagnostics yet.'):
+            operatorReply(result.receipt)??'No matching diagnostic approval was found.';
+          await reply(e,m,text,(url,init)=>fetch(url,{...init,signal:AbortSignal.timeout(5500)}));
+        }catch{log('operator_diagnostic_unavailable',503);}
+      })());
+      return json({ok:true});
+    }
     const publicRequest=ctx&&publicBotRequest(m,e);
     if(publicRequest){
       if(!await reserveUpdate(e.BOT_ID,u.update_id,{origin:new URL(r.url).origin}))return json({ok:true});

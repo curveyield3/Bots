@@ -3,7 +3,7 @@ const KEY='operator:monitor-diagnostic:v1';
 const TTL=5*60*1000, AUDIT=30*86400000, LEASE=10_000, MAX=96;
 const validTime=n=>Number.isSafeInteger(n)&&n>0;
 const validNonce=s=>typeof s==='string'&&/^[a-f0-9]{32}$/.test(s);
-const sameAction=(a,b)=>a?.name===b.name&&a?.target===b.target&&a?.permission===b.permission&&a?.class===b.class;
+const sameAction=(a,b)=>a?.name===b.name&&a?.target===b.target&&a?.permission===b.permission&&a?.class===b.class&&a?.timeoutMs===b.timeoutMs&&a?.verification===b.verification&&a?.failure===b.failure;
 const exported=row=>row?{id:row.id,state:row.state,action:row.action.name,target:row.action.target,
  expiresAt:row.expiresAt,result:row.result??null,reason:row.reason??null}:null;
 
@@ -89,4 +89,3 @@ export async function readDiagnosticAudit(store,env,now=Date.now()){
   return rows.filter(r=>r.actor===auth.actor).slice(-8).reverse().map(exported);
  });
 }
-

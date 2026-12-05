@@ -19,6 +19,11 @@ export default { async fetch(request, env) {
   const scope = await durableMemoryScope(message,{privateGroupId:-11,privateUserId:11,secret:'23'.repeat(32)});
   const chat = env.TELEGRAM_CHAT_STATE.getByName(recentChatObjectName(message));
   if(task==='monitor-reserve')return Response.json(await env.TELEGRAM_CHAT_STATE.getByName(heartbeatObject).reserveMonitorDigest(updateId));
+  if(task==='operator-native'){
+    const state=env.TELEGRAM_CHAT_STATE.getByName('private-monitor-diagnostic:v1');
+    const op=updateId?'approve':'verify-monitor';
+    return Response.json(await state.runPrivateMonitorDiagnostic({op,id:updateId,identity:{id,is_bot:false},chat:{type:'private',id}}));
+  }
   if(task==='public-slot')return Response.json(await env.TELEGRAM_CHAT_STATE.getByName('public-docs-budget:v1').reservePublicQuery());
   if(task==='ambient-slot')return Response.json(await env.TELEGRAM_CHAT_STATE.getByName('ambient:v1:'+id).reserveAmbientResponse());
   if(task==='group-note-seed'||task==='group-note-read'){
@@ -65,9 +70,10 @@ const mf = new Miniflare(convertV4MiniflareOptions({
     modules:[
       module('memory-test-fixture.js',fixture),
       module('../knowledge/contracts-fraxtal.json','export default '+readFileSync(resolve('knowledge/contracts-fraxtal.json'),'utf8')),
-      ...['chat-state.js','scheduled-heartbeat.js','frontend-monitor.js','rpc-monitor.js','markets-config-monitor.js','boosthub-market-monitor.js','monitor-incidents.js','monitor-digest-delivery.js','contract-registry.js','fraxtal-rpc-transport.js','recent-window.js','memory-scope.js','rolling-summary.js','rolling-summary-canary.js','dm-memory-command.js','user-memory.js','user-memory-canary.js','group-events.js','ambient-relevance.js','public-qa.js'].map(name=>module(name,readFileSync(resolve('src',name),'utf8')))
+      ...['chat-state.js','scheduled-heartbeat.js','frontend-monitor.js','rpc-monitor.js','markets-config-monitor.js','boosthub-market-monitor.js','monitor-incidents.js','operator-policy.js','operator-telegram.js','operator-approvals.js','monitor-digest-delivery.js','contract-registry.js','fraxtal-rpc-transport.js','recent-window.js','memory-scope.js','rolling-summary.js','rolling-summary-canary.js','dm-memory-command.js','user-memory.js','user-memory-canary.js','group-events.js','ambient-relevance.js','public-qa.js'].map(name=>module(name,readFileSync(resolve('src',name),'utf8')))
     ],
     compatibilityDate:'2026-12-01',
+    bindings:{TELEGRAM_OPS_ENABLED:'1',TELEGRAM_OPS_REGISTRY_JSON:JSON.stringify([{telegram_user_id:11,role:'operator',status:'active',permissions:['monitor:diagnostic'],added_by:22,added_at:1700000000000}])},
     d1Databases:{BOT_MEMORY_DB:'00000000-64c0-4829-a448-59d1f083118a'},
     durableObjects:{TELEGRAM_CHAT_STATE:{className:'TelegramChatState',useSQLite:true}},
   }],
@@ -92,6 +98,14 @@ try {
  assert.equal(await dispatch('monitor-reserve',-11,Date.now(),null,916001),false);
  assert.equal(await dispatch('monitor-reserve',-11,Date.now(),null,916002),true);
  console.log('Distinct digest events admitted once by the real Durable Object SQLite implementation.');
+ const applied=await dispatch('operator-native',11,Date.now(),null,null);
+ assert.equal(applied.receipt.state,'PENDING');
+ assert.equal(await dispatch('operator-native',12,Date.now(),null,applied.receipt.id),null);
+ const unobserved=await dispatch('operator-native',11,Date.now(),null,applied.receipt.id);
+ assert.equal(unobserved.receipt.state,'FAILED');
+ assert.equal(unobserved.receipt.reason,'invalid_snapshot');
+ assert.equal((await dispatch('operator-native',11,Date.now(),null,applied.receipt.id)).receipt.state,'FAILED');
+ console.log('Workerd Phase 6: real Durable Object rejects unauthenticated approval and never retries an unverified diagnostic.');
  assert.equal((await dispatch('canary',-11)).answer,'BoostHub: What about its boosted rewards?');
   assert.deepEqual(await dispatch('canary',-12),null);
   assert.deepEqual(await dispatch('canary',11),null);

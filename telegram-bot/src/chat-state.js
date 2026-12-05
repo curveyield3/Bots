@@ -1,3 +1,6 @@
+import {monitorOpsObject,operatorContext} from './operator-telegram.js';
+import {canProposeMonitorOperation} from './operator-policy.js';
+import {proposeDiagnostic,approveDiagnostic,readDiagnosticAudit} from './operator-approvals.js';
 import {reserveMonitorDigest} from './monitor-digest-delivery.js';
 import {reservePublicSlot} from './public-qa.js';
 import {reserveAmbientSlot} from './ambient-relevance.js';
@@ -43,6 +46,17 @@ export class TelegramChatState extends DurableObject {
   async reserveMonitorDigest(updateId){
     if(this.ctx.id.name!==heartbeatObject)return false;
     return this.ctx.storage.transactionSync(()=>reserveMonitorDigest(this.ctx.storage.sql,updateId));
+  }
+  async runPrivateMonitorDiagnostic(command){
+    if(this.ctx.id.name!==monitorOpsObject)return null;
+    const caller=operatorContext(command,this.env);
+    if(!caller||!canProposeMonitorOperation(caller))return null;
+    if(command.op==='verify-monitor')return {receipt:await proposeDiagnostic(this.ctx.storage,caller)};
+    if(command.op==='approve')return {receipt:await approveDiagnostic(this.ctx.storage,caller,command.id,
+      ()=>this.env.TELEGRAM_CHAT_STATE.getByName(heartbeatObject).readMonitorIncidents())};
+    if(command.op==='audit')return {audit:await readDiagnosticAudit(this.ctx.storage,caller)};
+    if(command.op==='help')return {help:true};
+    return null;
   }
   async readMonitorIncidents(){
     if(this.ctx.id.name!==heartbeatObject)return null;
