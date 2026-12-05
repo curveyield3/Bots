@@ -13,6 +13,10 @@ assert.equal(reduceMonitorIncidents(b.ledger,t,{frontend:'healthy'}).changed,fal
 b=reduceMonitorIncidents(b.ledger,t+2*step,{frontend:'unverified'});
 assert.equal(b.ledger.records[0].status,'MONITORING');
 assert.equal(b.ledger.records[0].latest_update,t+step);
+const unverifiedDigest=renderIncidentDigest({checkedAt:t+2*step,records:b.ledger.records},t+2*step);
+assert.ok(unverifiedDigest.includes('CurveYield monitoring ledger • '+new Date(t+2*step).toISOString()));
+assert.ok(unverifiedDigest.includes('Last confirmed: '+new Date(t+step).toISOString()));
+assert.ok(!unverifiedDigest.includes('Last confirmed: '+new Date(t+2*step).toISOString()));
 let c=reduceMonitorIncidents(b.ledger,t+3*step,{frontend:'healthy'});
 assert.equal(c.events.length,1);assert.equal(c.events[0].kind,'resolved');assert.equal(c.events[0].incident.incident_id,id);
 assert.equal(c.events[0].incident.resolution,'confirmed_healthy');

@@ -59,8 +59,12 @@ export function renderIncidentDigest({checkedAt,records},now=Date.now()){
  if(!time(checkedAt)||now-checkedAt>3*period||checkedAt>now+30000)return 'Monitoring status is unavailable or stale. This does not mean all services are healthy.';
  const opened=records.filter(x=>x.status!=='RESOLVED').slice(0,12);
  const recovered=records.filter(x=>x.status==='RESOLVED'&&now-x.resolved_at<=86400000).slice(0,5);
- const out=['CurveYield monitoring • '+new Date(checkedAt).toISOString(),opened.length?'Open confirmed signals:':'No open confirmed signals. Unverified readings do not count as healthy.'];
- for(const item of opened)out.push('• '+monitorIncidentLabel(item.component)+' ('+item.status.toLowerCase()+') since '+new Date(item.opened_at).toISOString());
+ const out=['CurveYield monitoring ledger • '+new Date(checkedAt).toISOString(),opened.length?'Open confirmed signals:':'No open confirmed signals. Unverified readings do not count as healthy.'];
+ for(const item of opened){
+  out.push('• '+monitorIncidentLabel(item.component)+' ('+item.status.toLowerCase()+') since '+new Date(item.opened_at).toISOString());
+  if(time(item.latest_update)&&item.latest_update>=item.opened_at&&item.latest_update<=checkedAt)
+   out.push('  Last confirmed: '+new Date(item.latest_update).toISOString());
+ }
  for(const item of recovered)out.push('• Confirmed recovery: '+monitorIncidentLabel(item.component)+' at '+new Date(item.resolved_at).toISOString());
  return out.join('\n');
 }
