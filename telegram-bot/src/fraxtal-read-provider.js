@@ -11,7 +11,9 @@ async function boundedRpc(fetcher,url,method,params) {
   const byteLimit=method==='eth_getTransactionByHash'?131072:32768;
   try {
     const id=++serial;
-    const response=await fetcher(url,{method:'POST',redirect:'error',signal:ctrl.signal,
+    // Workerd requires a compatibility flag for redirect:'error'. Manual plus
+    // a non-2xx check rejects redirects without following or leaking the hash.
+    const response=await fetcher(url,{method:'POST',redirect:'manual',signal:ctrl.signal,
       headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id,method,params})});
     if(!response.ok)throw Error('rpc_http');
     const reader=response.body?.getReader();
