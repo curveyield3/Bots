@@ -1,0 +1,1 @@
+{"name":"curveyield-telegram-ai","private":true,"version":"0.1.0","type":"module","scripts":{"check":"node --check src/index.js","preflight":"wrangler deploy --dry-run"},"devDependencies":{"wrangler":"4.171.0"}}

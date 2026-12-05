@@ -1,0 +1,17 @@
+import {splitTelegram,reply,showTyping} from './src/telegram.js';
+import assert from 'node:assert/strict';
+const sent=[];
+const env={TELEGRAM_BOT_TOKEN:'1234567890:'+('X'.repeat(35))};
+const fake=async(url,r)=>{sent.push({method:url.split('/').at(-1),payload:JSON.parse(r.body),redirect:r.redirect});return Response.json({ok:true});};
+const m={chat:{id:123},message_id:7,message_thread_id:4,is_topic_message:true};
+assert.deepEqual(splitTelegram('A😀B',2),['A','😀','B']);
+assert.equal(await reply(env,m,'A'.repeat(3501),fake),true);
+assert.equal(sent.length,2);
+assert.deepEqual(sent[0].payload.reply_parameters,{message_id:7});
+assert.equal(sent[1].payload.reply_parameters,undefined);
+assert.equal(sent[0].payload.message_thread_id,4);
+assert.equal(sent[0].redirect,'manual');
+assert.equal(await showTyping(env,m,fake),true);
+assert.equal(sent[2].payload.action,'typing');
+assert.equal(await reply(env,m,'x',async()=>new Response('not json',{status:502})),false);
+console.log('Stage 1.7: 10 checks passing');
