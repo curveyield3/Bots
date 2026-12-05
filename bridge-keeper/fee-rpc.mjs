@@ -20,14 +20,14 @@ export async function readNativeFeeEvidence(txHash,{fetcher=fetch,timeoutMs=6500
   if(!receipt||receipt.status!=='0x1'||!same(receipt.transactionHash,txHash)||!h.test(receipt.blockHash)||!q.test(receipt.blockNumber)||!addr.test(receipt.from)||!addr.test(receipt.to))return pending('receipt_invalid');
   if(!head||!q.test(head.number)||!h.test(head.hash)||BigInt(head.number)<BigInt(receipt.blockNumber))return pending('receipt_not_finalized');
   const block=await rpc('eth_getBlockByNumber',[receipt.blockNumber,false]);
-  if(!same(block?.hash,receipt.blockHash))return pending('noncanonical_receipt');
+  if(!same(block?.hash,receipt.blockHash)||block.number!==receipt.blockNumber)return pending('noncanonical_receipt');
   let trace;
   try{trace=await rpc('debug_traceTransaction',[txHash,{tracer:'callTracer',timeout:'5s',tracerConfig:{onlyTopCall:false,withLog:false}}]);}
   catch{return pending('canonical_trace_unavailable');}
   const [after,afterReceipt]=await Promise.all([rpc('eth_getBlockByNumber',[receipt.blockNumber,false]),rpc('eth_getTransactionReceipt',[txHash])]);
-  if(!same(after?.hash,receipt.blockHash)||!same(afterReceipt?.transactionHash,txHash)||!same(afterReceipt?.blockHash,receipt.blockHash)||afterReceipt.status!=='0x1')return pending('canonical_receipt_changed');
+  if(!same(after?.hash,receipt.blockHash)||after.number!==receipt.blockNumber||!same(afterReceipt?.transactionHash,txHash)||!same(afterReceipt?.blockHash,receipt.blockHash)||afterReceipt.blockNumber!==receipt.blockNumber||!same(afterReceipt.from,receipt.from)||!same(afterReceipt.to,receipt.to)||afterReceipt.status!=='0x1')return pending('canonical_receipt_changed');
   const feeTransfers=successfulNativeFees({receipt:{chainId:7333,success:true,from:receipt.from,to:receipt.to,txHash,blockHash:receipt.blockHash},trace,queriedTxHash:txHash,receiptBlockHash:after.hash,expectedChainId:7333});
   if(feeTransfers===null)return pending('trace_unusable');
-  return {status:'read_only_evidence',txHash,blockHash:receipt.blockHash,feeTransfers};
+  return {status:'read_only_evidence',chainId:Number(BigInt(BRIDGE.childChain)),txHash,blockHash:receipt.blockHash,feeTransfers};
  }catch{return pending('canonical_rpc_unavailable');}
 }
