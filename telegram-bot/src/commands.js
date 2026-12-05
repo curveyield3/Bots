@@ -2,7 +2,7 @@ export function commandReply(command,env){
  const username=String(env.BOT_USERNAME||'CurveYieldCommunityBot').replace(/^@/,'');
  const aiReady=typeof env.AI?.run==='function'&&Boolean(env.AI_MODEL);
  if(env.PUBLIC_DOCS_QA==='1'){
-   if(command==='help'&&env.PUBLIC_FRAXTAL_RECEIPTS==='1')return 'Ask a documentation question in a DM, or use /ask@'+username+' in a group. In a DM, use /tx fraxtal followed by a public transaction hash to check its status. No live APY, wallet lookups, or transaction execution. Never send passwords, seed phrases, or private keys.';
+   if(command==='help'&&env.PUBLIC_FRAXTAL_RECEIPTS!=='0')return 'Ask a documentation question in a DM, or use /ask@'+username+' in a group. In a DM, use /tx fraxtal followed by a public transaction hash to check its status. No live APY, wallet lookups, or transaction execution. Never send passwords, seed phrases, or private keys.';
    switch(command){
    case 'start':return 'I’m CurveYield AI. Ask about CurveYield and I’ll answer from the public docs.\n\nTry: How does BoostHub increase yield?\n\nUse /help for group instructions and what I can look up.';
    case 'help':return 'In a DM, just type a question. In a group, use /ask@'+username+' followed by the question. Example: How does BoostHub increase yield? No live APY, wallet lookups, or transactions. Don’t send passwords, seed phrases, or private keys.';

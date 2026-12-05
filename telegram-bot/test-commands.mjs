@@ -15,7 +15,9 @@ const startPublic=commandReply('start',publicEnv),helpPublic=commandReply('help'
 assert.match(startPublic,/public docs/);
 assert.match(startPublic,/How does BoostHub increase yield\?/);
 assert.match(helpPublic,/\/ask@CurveYieldCommunityBot/);
-assert.match(helpPublic,/No live APY, wallet lookups, or transactions/);
-assert.match(helpPublic,/Don’t send passwords, seed phrases, or private keys/);
+assert.match(helpPublic,/No live APY, wallet lookups, or transaction execution/);
+assert.match(helpPublic,/Never send passwords, seed phrases, or private keys/);
+assert.match(helpPublic,/\/tx fraxtal/);
+assert.doesNotMatch(commandReply('help',{...publicEnv,PUBLIC_FRAXTAL_RECEIPTS:'0'}),/\/tx fraxtal/);
 assert(startPublic.length<250&&helpPublic.length<300);
 console.log('Public Telegram onboarding review: concise examples and group invocation stayed compatible');

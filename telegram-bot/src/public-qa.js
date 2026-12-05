@@ -22,7 +22,7 @@ export function publicBotRequest(message,env){
     const remainder=input.slice(cmd[0].length).trim();
     if(name==='tx'){
       if(!dm)return {kind:'receipt_private_only'};
-      if(env.PUBLIC_FRAXTAL_RECEIPTS!=='1')return {kind:'receipt_disabled'};
+      if(env.PUBLIC_FRAXTAL_RECEIPTS==='0')return {kind:'receipt_disabled'};
       const hash=/^fraxtal\s+(0x[0-9a-f]{64})$/i.exec(remainder)?.[1];
       return hash?{kind:'receipt',hash:hash.toLowerCase()}:{kind:'receipt_usage'};
     }
