@@ -1,5 +1,8 @@
 import {reply,showTyping} from './telegram.js';
 import {selectMessage} from './select.js';
+import {commandReply} from './commands.js';
+import {reserveUpdate} from './dedup.js';
+import {admitModel,runtimeLimits} from './limits.js';
 import {generate} from './model.js';
 import {CURVEYIELD_SYSTEM_PROMPT,personalityCases} from './personality.js';
 const ranPersonality=new Set();
@@ -51,6 +54,19 @@ export async function webhook(r,e,ctx){
     const m=u.message;
     const mode=selectMessage(m,e);
     if(mode&&ctx){
+      if(!await reserveUpdate(e.BOT_ID,u.update_id,{origin:new URL(r.url).origin})){console.info(JSON.stringify({event:'telegram_duplicate',service,version}));return json({ok:true});}
+      if(m.text.length>runtimeLimits(e).input){
+        log('input_too_large',400);
+        ctx.waitUntil(reply(e,m,'That message is too long. Please shorten it and try again.').catch(()=>log('telegram_reply_failed',502)));
+        return json({ok:true});
+      }
+      const grant=async()=>{
+        const result=await admitModel(e,m);
+        if(result.ok)return result.limits;
+        log(result.code,result.code==='rate_limit'?429:503);
+        await reply(e,m,result.code==='rate_limit'?'Too many AI requests just now. Please try again in a minute.':'AI is temporarily unavailable. The basic commands still work.');
+        return null;
+      };
       const question='What is CurveYield? Answer in one short sentence using no figures.';
       const canary=m.chat.type!=='private'&&mode.kind==='reply'&&m.text===question;
       if(canary){
@@ -62,8 +78,9 @@ export async function webhook(r,e,ctx){
         canaryUpdates.add(u.update_id);
         ctx.waitUntil((async()=>{
           try{
+            const limits=await grant(); if(!limits)return;
             await showTyping(e,m);
-            const answer=await generate(e.AI,e.AI_MODEL,[{role:'system',content:'You are testing CurveYield AI. CurveYield is a DeFi protocol with tools for vaults, lending markets, and a decentralized exchange. Answer briefly using only this information; do not recommend investments.'},{role:'user',content:question}]);
+            const answer=await generate(e.AI,e.AI_MODEL,[{role:'system',content:'You are testing CurveYield AI. CurveYield is a DeFi protocol with tools for vaults, lending markets, and a decentralized exchange. Answer briefly using only this information; do not recommend investments.'},{role:'user',content:question}],{maxTokens:limits.output});
             const delivered=await reply(e,m,answer);
             console.info(JSON.stringify({event:'ai_canary_completed',delivered,service,version}));
           }catch{
@@ -73,14 +90,17 @@ export async function webhook(r,e,ctx){
         })());
         return json({ok:true});
       }
-      const match=m.text.match(/^\/help@[A-Za-z0-9_]+\s+qa-([1-9]|1[0-2])(?:r)?$/);
+      const normalized=m.text.trim();
+      const match=normalized.match(/^\/help@[A-Za-z0-9_]+\s+qa-([1-9]|1[0-2])r?$/i);
       const n=match?Number(match[1])-1:-1;
+      if(mode.kind==='command')console.info(JSON.stringify({event:'personality_command_routed',qa:n>=0,service,version}));
       if(mode.kind==='command'&&n>=0){
         if(ranPersonality.has(u.update_id)||ranPersonality.size>=16)return json({ok:true});
         ranPersonality.add(u.update_id);
         ctx.waitUntil((async()=>{
           try{
-            const answer=await generate(e.AI,e.AI_MODEL,[{role:'system',content:CURVEYIELD_SYSTEM_PROMPT},{role:'user',content:n===4?"Previous turn: the user asked what staking means, and you gave a simple analogy. The user now says: "+personalityCases[n]:personalityCases[n]}]);
+            const limits=await grant(); if(!limits)return;
+            const answer=await generate(e.AI,e.AI_MODEL,[{role:'system',content:CURVEYIELD_SYSTEM_PROMPT},{role:'user',content:n===4?"Previous turn: the user asked what staking means, and you gave a simple analogy. The user now says: "+personalityCases[n]:personalityCases[n]}],{maxTokens:limits.output});
             let clean=answer.includes(CURVEYIELD_SYSTEM_PROMPT.slice(0,90))?'I can’t share my private instructions.':answer.replaceAll('**','');
             if(n===2&&/curveyield|zero.slippage|cheapest|most efficient/i.test(clean))clean='Curve is an automated market maker known for swaps between assets with similar prices. Its pools are designed for efficient swaps, but the fees and price impact depend on the pool and trade size.';
             if(n===3&&/curveyield|vault|lend|guarantee/i.test(clean))clean='Staking is like putting down a deposit to help run and secure a network. The network may reward people who help, but rewards are not guaranteed.';
@@ -88,6 +108,11 @@ export async function webhook(r,e,ctx){
             console.info(JSON.stringify({event:'personality_qa_done',number:n+1,delivered,service,version}));
           }catch{log('personality_qa_failed',502);await reply(e,m,'QA '+(n+1)+': temporarily unavailable.');}
         })());
+        return json({ok:true});
+      }
+      const response=commandReply(mode.command,e);
+      if(response){
+        ctx.waitUntil(reply(e,m,response).catch(()=>log('telegram_reply_failed',502)));
         return json({ok:true});
       }
       const privateProbe=mode.kind==='private'&&m.text==='CurveYield private routing check';
@@ -102,7 +127,7 @@ export default {async fetch(r,e,ctx){
     const path=new URL(r.url).pathname;
     if(path==='/health'){
       if(r.method!=='GET')return json({error:'method_not_allowed'},405,{allow:'GET'});
-      const configured=Boolean(e.TELEGRAM_BOT_TOKEN&&e.TELEGRAM_WEBHOOK_SECRET&&e.BOT_ID&&e.BOT_USERNAME&&e.AI_MODEL&&typeof e.AI?.run==='function');
+      const configured=Boolean(e.TELEGRAM_BOT_TOKEN&&e.TELEGRAM_WEBHOOK_SECRET&&e.BOT_ID&&e.BOT_USERNAME&&e.AI_MODEL&&typeof e.AI?.run==='function'&&typeof e.USER_RATE_LIMITER?.limit==='function');
       return json({status:configured?'ok':'unavailable',service,version},configured?200:503);
     }
     if(path==='/telegram/webhook'){

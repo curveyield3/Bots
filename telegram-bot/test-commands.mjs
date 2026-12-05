@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {commandReply} from './src/commands.js';
+const e={BOT_USERNAME:'CurveYieldCommunityBot',AI_MODEL:'mock',AI:{run(){}}};
+assert.match(commandReply('start',e),/community bot/);
+assert.match(commandReply('help',e),/\/help@CurveYieldCommunityBot/);
+for(const c of ['start','help','about','status'])assert.match(commandReply('help',e),new RegExp('/'+c));
+assert.match(commandReply('about',e),/don’t look up wallets or transactions/);
+assert.match(commandReply('status',e),/limited to private testing/);
+assert.match(commandReply('status',{}),/temporarily unavailable/);
+assert.equal(commandReply('unknown',e),null);
+console.log('Stage 1.11: 10 static command tests passed');

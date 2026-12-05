@@ -7,5 +7,6 @@
   "preview_urls":false,
   "observability":{"enabled":true,"logs":{"invocation_logs":false}},
   "ai":{"binding":"AI"},
-  "vars":{"BOT_USERNAME":"CurveYieldCommunityBot","BOT_ID":"9064081623","AI_MODEL":"@cf/zai-org/glm-4.7-flash"}
+  "ratelimits":[{"name":"USER_RATE_LIMITER","namespace_id":"9040825","simple":{"limit":4,"period":60}}],
+  "vars":{"MAX_INPUT_CHARS":"1200","MAX_OUTPUT_TOKENS":"384","RATE_LIMIT_PER_MINUTE":"4","BOT_USERNAME":"CurveYieldCommunityBot","BOT_ID":"9064081623","AI_MODEL":"@cf/zai-org/glm-4.7-flash"}
 }

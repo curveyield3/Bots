@@ -6,6 +6,12 @@ export async function generate(ai,model,messages,{maxTokens=384,timeoutMs=15000}
   try{
     const watchdog=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('inference_timeout')),timeoutMs);});
     const response=await Promise.race([Promise.resolve().then(()=>ai.run(model,{messages,max_completion_tokens:maxTokens,temperature:0.25,stream:false,chat_template_kwargs:{enable_thinking:false}})),watchdog]);
+    const usage=response?.usage??response?.result?.usage;
+    if(usage){
+      const values={};
+      for(const [to,from] of [['inputTokens',usage.input_tokens??usage.prompt_tokens],['outputTokens',usage.output_tokens??usage.completion_tokens],['totalTokens',usage.total_tokens]])if(Number.isSafeInteger(from)&&from>=0)values[to]=from;
+      if(Object.keys(values).length)console.info(JSON.stringify({event:'model_usage',...values}));
+    }
     const answer=response?.response??response?.choices?.[0]?.message?.content??response?.result?.response;
     if(typeof answer!=='string'||!answer.trim())throw Error('empty_model_response');
     return answer.trim().slice(0,3500);
