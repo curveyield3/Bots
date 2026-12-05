@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {ModerationFixtureLedger} from './guard-moderation-ledger.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {storage} from './guard-adapter.test.mjs';
 import {GuardStore} from './guard-store.mjs';
@@ -9,8 +13,9 @@ import {makeModerationActionFixture} from './guard-moderation-actions.mjs';
 import './guard-image-fixture.test.mjs';
 
 const now=4_000_000,group='-1001234567890',user='42',secret='f'.repeat(32);
-function scenario(){
-  const db=new DatabaseSync(':memory:'),store=new GuardStore(storage(db)),calls=[],receipts=new Map();
+function scenario(file=':memory:'){
+  const db=new DatabaseSync(file),store=new GuardStore(storage(db)),calls=[];
+  const ledger=new ModerationFixtureLedger(store.storage);
   let clock=now;
   const role=()=>({group,user,role:'member',at:clock});
   const mocks={
@@ -25,8 +30,8 @@ function scenario(){
       observedAt:clock,verifiedFacts:kind?[kind]:[]},clock);
     return e;
   }
-  return {db,store,calls,receipts,propose,role,mocks,advance:n=>{clock+=n;},
-    run:makeModerationActionFixture(store,{clock:()=>clock,transport:mocks,receipts})};
+  return {db,store,calls,ledger,propose,role,mocks,advance:n=>{clock+=n;},
+    run:makeModerationActionFixture(store,{clock:()=>clock,transport:mocks,ledger})};
 }
 test('known scam is deleted and banned once with independently applied receipts',async()=>{
   const sc=scenario();
@@ -52,7 +57,6 @@ test('an ambiguous delete does not count as applied or prevent a separate mute',
     assert.equal(m.status,'applied');
     assert.equal(m.seconds,1800);
     assert.equal(m.kind,'disciplinary-mute');
-    assert.equal(m.escalationProposed,false);
     assert.deepEqual(await sc.run(e),[]);
     assert.equal(sc.calls.length,2);
   }finally{ sc.db.close(); }
@@ -90,16 +94,68 @@ test('role and revision are rechecked after the first separate action',async()=>
     }finally{ sc.db.close(); }
   }
 });
-test('only upheld applied mutes can flag an escalation, not queued or overturned actions',async()=>{
+function seed(sc,id,at,{status='applied',chat=group,actor=user,action='mute'}={}){
+  sc.ledger.claim({id,chat,actor,action},at);
+  if(status!=='pending')sc.ledger.settle(id,status==='overturned'?'applied':status,at);
+  if(status==='overturned')sc.ledger.overturn(id,{chat,actor});
+}
+test('only upheld applied mutes escalate; unrelated users, groups and CAPTCHA never count',async()=>{
   for(const overturned of [false,true]){
     const sc=scenario();
     try{
-      for(const [id,status] of [['old-1','applied'],['old-2',overturned?'overturned':'applied'],['old-3','pending']])
-        sc.receipts.set(id,{id,status,chat:group,actor:user,kind:'disciplinary-mute',appliedAt:now-500});
+      seed(sc,'old-1',now-500);
+      seed(sc,'old-2',now-500,{status:overturned?'overturned':'applied'});
+      seed(sc,'old-3',now-500,{status:'pending'});
+      seed(sc,'old-4',now-500,{chat:'-10'});
+      seed(sc,'old-5',now-500,{actor:'77'});
+      seed(sc,'old-6',now-500,{action:'captcha'});
       const e=await sc.propose('external-promotion');
-      const [,mute]=await sc.run(e);
-      assert.equal(mute.escalationProposed,!overturned);
-      assert.deepEqual(sc.calls.map(x=>x.action),['delete','mute']);
+      assert.deepEqual((await sc.run(e)).map(x=>x.action),overturned?['delete','mute']:['delete','mute','ban']);
+      if(!overturned)assert.equal(sc.calls[2].reason,'repeat-mutes');
+      assert.deepEqual(await sc.run(e),[]);
     }finally{sc.db.close();}
   }
+});
+test('fifth upheld mute within thirty days escalates even outside the weekly window',async()=>{
+  const sc=scenario();
+  try{
+    for(let i=0;i<5;i++)seed(sc,'old-'+i,now-(i===4?30:9+i*4)*86_400);
+    const e=await sc.propose('external-promotion');
+    assert.deepEqual((await sc.run(e)).map(x=>x.action),['delete','mute','ban']);
+    assert.equal(sc.ledger.prune(now+2*86_400),1);
+  }finally{sc.db.close();}
+});
+test('durable claims and ambiguous receipts prevent replay after reopening the database',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'guard-action-test-')),file=join(dir,'guard.db');
+  try{
+    let sc=scenario(file);
+    const e=await sc.propose('known-scam');
+    const incident=[group,user,e.message].join(':');
+    sc.ledger.claim({id:incident+':delete',chat:group,actor:user,action:'delete',revision:e.revision},now);
+    sc.mocks.apply=async work=>{sc.calls.push(work);throw new Error('Simulated lost receipt');};
+    assert.deepEqual((await sc.run(e)).map(x=>[x.action,x.status]),[['ban','unconfirmed']]);
+    sc.db.close();
+    sc=scenario(file);
+    try{
+      assert.equal(sc.ledger.get(incident+':delete').status,'pending');
+      assert.equal(sc.ledger.get(incident+':ban').status,'unconfirmed');
+      assert.deepEqual(await sc.run(e),[]);
+      assert.deepEqual(sc.calls,[]);
+    }finally{sc.db.close();}
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('upheld mute count is checked again immediately before escalation',async()=>{
+  const sc=scenario();
+  try{
+    seed(sc,'old-1',now-500);
+    seed(sc,'old-2',now-500);
+    const e=await sc.propose('external-promotion');
+    let n=0;
+    sc.mocks.readRole=async()=>{
+      if(++n===3)sc.ledger.overturn('old-2',{chat:group,actor:user});
+      return sc.role();
+    };
+    assert.deepEqual((await sc.run(e)).map(x=>x.action),['delete','mute']);
+    assert.equal(n,3);
+  }finally{sc.db.close();}
 });

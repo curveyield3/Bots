@@ -1,46 +1,40 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Offline-only mock action runner. No API client or Worker imports this module.
-import {assessFixtureEscalation} from './guard-moderation.mjs';
+import {ModerationFixtureLedger} from './guard-moderation-ledger.mjs';
 
 const allowed=new Set(['delete','mute','ban']);
 function roleIsFresh(record,event,now){
   return record?.group===event.group&&record.user===event.user&&record.role==='member'&&
     Number.isSafeInteger(record.at)&&record.at<=now&&record.at>=now-10;
 }
-export function makeModerationActionFixture(store,{clock,transport,receipts=new Map()}){
+export function makeModerationActionFixture(store,{clock,transport,ledger=new ModerationFixtureLedger(store.storage)}){
   return async function run(event){
     const plan=store.currentModerationProposal(event,clock());
     if(!plan||plan.mode!=='fixture-proposal-only')return [];
     const outcomes=[];
-    for(const action of plan.actions){
-      if(!allowed.has(action))continue;
+    const muteId=plan.incident+':mute';
+    const eligible=now=>ledger.escalationEligible(muteId,{chat:event.group,actor:event.user,now});
+    async function one(action,escalation=false){
       const id=plan.incident+':'+action;
-      if(receipts.has(id))continue;
+      if(ledger.get(id))return;
       let role;
-      try { role=await transport.readRole({group:event.group,user:event.user}); }
-      catch { continue; }
+      try {role=await transport.readRole({group:event.group,user:event.user});}
+      catch {return;}
       const now=clock();
-      if(!roleIsFresh(role,event,now)||!store.currentModerationProposal(event,now)||receipts.has(id))continue;
+      if(!roleIsFresh(role,event,now)||!store.currentModerationProposal(event,now)||(escalation&&!eligible(now)))return;
       const work={id,action,chat:event.group,actor:event.user,message:event.message,revision:event.revision,
-        ...(action==='mute'?{seconds:plan.muteSeconds}:{})};
-      receipts.set(id,{...work,status:'pending'});
+        ...(action==='mute'?{seconds:plan.muteSeconds}:{}),...(escalation?{reason:'repeat-mutes'}:{})};
+      if(!ledger.claim(work,now))return;
       let result;
       try {result=await transport.apply(work);}
       catch {result=null;}
-      // Unknown delivery is held, never blindly replayed. A valid positive receipt must echo the job ID.
+      // A pending claim after interruption or ambiguous receipt is held across restarts.
       const status=result?.id===id&&['applied','rejected'].includes(result.status)?result.status:'unconfirmed';
-      const settled={...work,status};
-      if(status==='applied'&&action==='mute'){
-        const now=clock(), mark={...settled,kind:'disciplinary-mute',appliedAt:now};
-        const history=[...receipts.values()].filter(row=>row.id!==id);
-        settled.kind=mark.kind;
-        settled.appliedAt=now;
-        settled.escalationProposed=assessFixtureEscalation(history,mark,{chat:event.group,actor:event.user,now})
-          .actions.includes('ban');
-      }
-      receipts.set(id,settled);
-      outcomes.push(settled);
+      const settled=ledger.settle(id,status,clock());
+      if(settled)outcomes.push(settled);
     }
+    for(const action of plan.actions)if(allowed.has(action))await one(action);
+    if(plan.actions.includes('mute')&&eligible(clock()))await one('ban',true);
     return outcomes;
   };
 }
