@@ -1,4 +1,5 @@
 import {publicBotRequest,screenPublicQuestion,admitPublicQuestion} from './public-qa.js';
+import {executePublicReceiptTool} from './protocol-receipt-tool.js';
 import {allowUnsolicitedReply} from './ambient-relevance.js';
 import {curatedGroupScope,recordCuratedGroupEvent,currentCuratedGroupEvents,purgeExpiredCuratedGroupEvents} from './group-events.js';
 import {verifySyntheticUserMemory} from './user-memory-canary.js';
@@ -73,6 +74,17 @@ export async function webhook(r,e,ctx){
         try{
           if(publicRequest.kind==='command'){
             await reply(e,m,commandReply(publicRequest.name,e));return;
+          }
+          if(publicRequest.kind.startsWith('receipt')){
+            const unavailable='I couldn’t verify a Fraxtal receipt for that hash. Check the network and try again later.';
+            if(publicRequest.kind==='receipt_private_only'){await reply(e,m,'Use /tx in a direct message to check a public Fraxtal transaction.');return;}
+            if(publicRequest.kind==='receipt_disabled'){await reply(e,m,'Transaction lookup is not enabled yet.');return;}
+            if(publicRequest.kind==='receipt_usage'){await reply(e,m,'Use /tx fraxtal followed by a public transaction hash. Never share a private key.');return;}
+            if(!await admitPublicQuestion(e,m)){await reply(e,m,'The bot has reached a usage limit. Please try again later.');return;}
+            const receipt=await executePublicReceiptTool({chain_id:252,transaction_hash:publicRequest.hash});
+            const d=receipt.data;
+            await reply(e,m,receipt.ok?'Fraxtal transaction '+(d.status==='success'?'succeeded':'failed')+' in block '+d.block+'.\n'+d.explanation+'\n'+d.source:unavailable);
+            return;
           }
           const refusal=screenPublicQuestion(publicRequest.question);
           if(refusal){await reply(e,m,refusal);return;}

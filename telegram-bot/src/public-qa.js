@@ -20,6 +20,12 @@ export function publicBotRequest(message,env){
     const name=cmd[1].toLowerCase(), target=cmd[2]?.toLowerCase();
     if(target&&target!==bot||group&&target!==bot)return null;
     const remainder=input.slice(cmd[0].length).trim();
+    if(name==='tx'){
+      if(!dm)return {kind:'receipt_private_only'};
+      if(env.PUBLIC_FRAXTAL_RECEIPTS!=='1')return {kind:'receipt_disabled'};
+      const hash=/^fraxtal\s+(0x[0-9a-f]{64})$/i.exec(remainder)?.[1];
+      return hash?{kind:'receipt',hash:hash.toLowerCase()}:{kind:'receipt_usage'};
+    }
     if(allowedCommands.has(name)&&!remainder)return {kind:'command',name};
     if(name==='ask')return {kind:'question',question:remainder};
     return null;
