@@ -54,14 +54,16 @@ export default { async fetch(request, env) {
   return Response.json({topics:tags,question:resolveTopicReference('What about its lockers?',tags),recentCount:(await chat.recent()).length});
 }};
 `;
-const module = (name,contents)=>({type:'ESModule',path:resolve('src',name),contents});
+// The unbundled memory fixture serves the same manifest as a JS module, like Wrangler's bundle.
+const module = (name,contents)=>({type:'ESModule',path:resolve('src',name),contents:name==='contract-registry.js'?contents.replace(" with {type:'json'}", ''):contents});
 const mf = new Miniflare(convertV4MiniflareOptions({
   workers:[{
     name:'private-memory-fixture',
-    modulesRoot:resolve('src'),
+    modulesRoot:resolve('.'),
     modules:[
       module('memory-test-fixture.js',fixture),
-      ...['chat-state.js','scheduled-heartbeat.js','frontend-monitor.js','rpc-monitor.js','fraxtal-rpc-transport.js','recent-window.js','memory-scope.js','rolling-summary.js','rolling-summary-canary.js','dm-memory-command.js','user-memory.js','user-memory-canary.js','group-events.js','ambient-relevance.js','public-qa.js'].map(name=>module(name,readFileSync(resolve('src',name),'utf8')))
+      module('../knowledge/contracts-fraxtal.json','export default '+readFileSync(resolve('knowledge/contracts-fraxtal.json'),'utf8')),
+      ...['chat-state.js','scheduled-heartbeat.js','frontend-monitor.js','rpc-monitor.js','markets-config-monitor.js','contract-registry.js','fraxtal-rpc-transport.js','recent-window.js','memory-scope.js','rolling-summary.js','rolling-summary-canary.js','dm-memory-command.js','user-memory.js','user-memory-canary.js','group-events.js','ambient-relevance.js','public-qa.js'].map(name=>module(name,readFileSync(resolve('src',name),'utf8')))
     ],
     compatibilityDate:'2026-12-01',
     d1Databases:{BOT_MEMORY_DB:'00000000-64c0-4829-a448-59d1f083118a'},
