@@ -4,6 +4,8 @@ import {commandReply} from './commands.js';
 import {reserveUpdate} from './dedup.js';
 import {admitModel,runtimeLimits} from './limits.js';
 import {lockerFacts,lockerAnswer} from './locker-facts.js';
+import {vectorCanary} from './vector-smoke.js';
+import {ingestPilot,queryPilot} from './pilot-ingest.js';
 import {generate} from './model.js';
 import {CURVEYIELD_SYSTEM_PROMPT,personalityCases} from './personality.js';
 const ranPersonality=new Set();
@@ -166,6 +168,37 @@ export async function webhook(r,e,ctx){
               }
             }
           }catch{log('phase1_acceptance_probe_failed',502);}
+        })());
+        return json({ok:true});
+      }
+      const vecProbe=mode.kind==='command'&&m.text.trim().match(/^\/status@[A-Za-z0-9_]+\s+qa-vector-(add|query|clear)$/i)?.[1]?.toLowerCase();
+      if(vecProbe){
+        ctx.waitUntil((async()=>{
+          try{
+            const result=await vectorCanary(e,vecProbe);
+            await reply(e,m,'Vectorize test: '+result.state+(result.dimensions?' · '+result.dimensions+' dimensions':'')+(result.mutationRecorded?' · mutation accepted':'')+'.');
+          } catch(error){
+            const message=String(error?.message||'');
+            const reason=/^(vector_index_not_bound|index_configuration_mismatch|embedding_dimension_mismatch|zero_embedding)$/.test(message)?message:'provider_error';
+            log('vector_canary_'+reason,502);
+            await reply(e,m,'Vectorize test did not pass: '+reason+'.');
+          }
+        })());
+        return json({ok:true});
+      }
+      const pilot=mode.kind==='command'&&m.text.trim().match(/^\/status@[A-Za-z0-9_]+\s+qa-pilot-(ingest|query)$/i)?.[1]?.toLowerCase();
+      if(pilot){
+        ctx.waitUntil((async()=>{
+          try{
+            const limits=await grant();if(!limits)return;
+            if(pilot==='ingest'){
+              const result=await ingestPilot(e);
+              await reply(e,m,'BoostHub ingestion queued: '+result.sent+' verified source chunks.');
+            }else{
+              const result=await queryPilot(e);
+              await reply(e,m,result.matches?'BoostHub retrieval matched '+result.matches+' current chunks. Top section: '+result.section+'\n'+result.source:'BoostHub retrieval has no current match yet (stored '+String(result.indexed??'unknown')+', search results '+result.providerMatches+').');
+            }
+          }catch(error){log('pilot_ingestion_or_query_failed',502);await reply(e,m,'The private knowledge probe did not complete.');}
         })());
         return json({ok:true});
       }

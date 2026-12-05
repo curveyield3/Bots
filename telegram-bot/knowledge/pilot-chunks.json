@@ -1,0 +1,62 @@
+[
+  {
+    "id": "a0a4c83ff257c8e0d4955910d7c1adf601ea75cf",
+    "text": "How BoostHub Increases Yield | How BoostHub Increases Yield\nTwo ways BoostHub grows a supported locker position: shared boost and reinvested rewards.\n\nUsers earn boosted Stake DAO locker rewards through BoostHub without acquiring and locking a separate SDT position. On compounding routes, the vault also reinvests the rewards so depositors do not have to reinvest manually.",
+    "tokenCount": 81,
+    "metadata": {
+      "sourceId": "docs:boosthub/five-ways-boosthub-increases-yield",
+      "title": "How BoostHub Increases Yield",
+      "section": "How BoostHub Increases Yield",
+      "version": "sha256:81a5c78e659f2e002f679f15334e60b26d31b09d9147ed7b0ad54d48db6fd682",
+      "effectiveDate": "2026-12-05",
+      "status": "CURRENT",
+      "sourceType": "curveyield_public_gitbook",
+      "url": "https://docs.curveyield.com/boosthub/five-ways-boosthub-increases-yield.md"
+    }
+  },
+  {
+    "id": "db44e729e49fd68d1a05a68dfe014c12802e1f18",
+    "text": "How BoostHub Increases Yield | One boost balance serves several lockers\nStake DAO’s boost can count toward multiple supported lockers at the same time. BoostHub pools that balance and applies it across supported deposits. The effective boost still depends on the particular locker and gauge.",
+    "tokenCount": 59,
+    "metadata": {
+      "sourceId": "docs:boosthub/five-ways-boosthub-increases-yield",
+      "title": "How BoostHub Increases Yield",
+      "section": "One boost balance serves several lockers",
+      "version": "sha256:81a5c78e659f2e002f679f15334e60b26d31b09d9147ed7b0ad54d48db6fd682",
+      "effectiveDate": "2026-12-05",
+      "status": "CURRENT",
+      "sourceType": "curveyield_public_gitbook",
+      "url": "https://docs.curveyield.com/boosthub/five-ways-boosthub-increases-yield.md"
+    }
+  },
+  {
+    "id": "751068ecc499b44b17ba9c7de1f8234af020c0dc",
+    "text": "How BoostHub Increases Yield | Compounding puts the reward back to work\nBoost changes the amount of reward the position earns. Compounding changes what happens to that reward after it is collected. A compounding strategy can increase the amount of deposit asset represented by each share, which can earn rewards in later periods.",
+    "tokenCount": 65,
+    "metadata": {
+      "sourceId": "docs:boosthub/five-ways-boosthub-increases-yield",
+      "title": "How BoostHub Increases Yield",
+      "section": "Compounding puts the reward back to work",
+      "version": "sha256:81a5c78e659f2e002f679f15334e60b26d31b09d9147ed7b0ad54d48db6fd682",
+      "effectiveDate": "2026-12-05",
+      "status": "CURRENT",
+      "sourceType": "curveyield_public_gitbook",
+      "url": "https://docs.curveyield.com/boosthub/five-ways-boosthub-increases-yield.md"
+    }
+  },
+  {
+    "id": "0908ffa39a1351f04ffc3f4636da42e442b774b8",
+    "text": "How BoostHub Increases Yield | Boosted staking and compounding routes\nUsers select the route for the specific sdToken and distinguish boosted staking from a compounding vault share. [Yield looping](https://docs.curveyield.com/boosthub/yield-looping-coming-soon) is a separate borrowing strategy and does not contribute to the quoted return of an ordinary BoostHub deposit.",
+    "tokenCount": 91,
+    "metadata": {
+      "sourceId": "docs:boosthub/five-ways-boosthub-increases-yield",
+      "title": "How BoostHub Increases Yield",
+      "section": "Boosted staking and compounding routes",
+      "version": "sha256:81a5c78e659f2e002f679f15334e60b26d31b09d9147ed7b0ad54d48db6fd682",
+      "effectiveDate": "2026-12-05",
+      "status": "CURRENT",
+      "sourceType": "curveyield_public_gitbook",
+      "url": "https://docs.curveyield.com/boosthub/five-ways-boosthub-increases-yield.md"
+    }
+  }
+]
