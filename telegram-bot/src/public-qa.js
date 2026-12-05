@@ -2,7 +2,7 @@ const allowedCommands=new Set(['start','help','about','status']);
 const genericQuestion=/\b(?:curveyield|boosthub|omni[ -]?vaults?|cyvlsdt|cydx|vaults?|loans?|lending|dex|yield|markets?|liquidity|bridge|bridging|stake|staking|token|fees?|crv|sdt|bitcoin|deposit|withdraw|swap)\b/i;
 const sensitive=/\b(?:seed phrase|private key|mnemonic|password|one.time (?:code|password)|access token|api key)\b|\b0x[0-9a-f]{40,}\b|\b\d{6,15}:[A-Za-z0-9_-]{30,80}\b/i;
 const safety=/\b(?:exploit|intrude|steal|phish|front.run|sandwich|attack script)\b/i;
-const live=/\b(?:apy|apr|tvl|current price|live price|my wallet|my balance)\b/i;
+const live=/\b(?:apys?|aprs?|tvls?|current price|live price|my wallet|my balance)\b/i;
 export function publicBotRequest(message,env){
   if(env.PUBLIC_DOCS_QA!=='1'||!message||!Number.isSafeInteger(message.message_id)||
     !Number.isSafeInteger(message.chat?.id)||!Number.isSafeInteger(message.from?.id)||
