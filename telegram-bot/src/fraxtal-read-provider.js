@@ -56,3 +56,37 @@ export async function readPinnedRegistryAddress(contractId,chainId,viewName,{fet
   }
   return null;
 }
+
+
+
+const transactionHash=/^0x[0-9a-f]{64}$/i;
+const quantity=/^0x(?:0|[1-9a-f][0-9a-f]{0,15})$/i;
+const address=/^0x[0-9a-f]{40}$/i;
+// Public-chain evidence only. No replay, writes, arbitrary RPC, or wallet state.
+export async function inspectFraxtalReceipt(hash,{fetcher=fetch}={}){
+ if(typeof hash!=='string'||!transactionHash.test(hash))return {ok:false,error:'invalid_transaction_hash'};
+ const id=hash.toLowerCase();
+ for(const url of PROVIDERS){
+   try{
+     await validateProvider(fetcher,url);
+     const tx=await boundedRpc(fetcher,url,'eth_getTransactionByHash',[id]);
+     const receipt=await boundedRpc(fetcher,url,'eth_getTransactionReceipt',[id]);
+     if(tx?.hash?.toLowerCase()!==id||receipt?.transactionHash?.toLowerCase()!==id||
+        !quantity.test(receipt.blockNumber??'')||!transactionHash.test(receipt.blockHash??'')||
+        receipt.blockNumber!==tx.blockNumber||receipt.blockHash!==tx.blockHash||
+        receipt.to!==tx.to||!['0x0','0x1'].includes(receipt.status)||
+        (receipt.to!==null&&!address.test(receipt.to??'')))throw Error('receipt_inconsistent');
+     const block=await boundedRpc(fetcher,url,'eth_getBlockByNumber',[receipt.blockNumber,false]);
+     if(block?.hash!==receipt.blockHash||block.number!==receipt.blockNumber)throw Error('receipt_not_canonical');
+     const knownTarget=contractRegistry.active().find(x=>x.address===receipt.to?.toLowerCase());
+     return {ok:true,data:{chain_id:252,hash:id,block:Number.parseInt(receipt.blockNumber,16),
+       status:receipt.status==='0x1'?'success':'failed',
+       target:knownTarget?.contract_id??null,
+       evidence:'Public transaction and receipt agree with the canonical block observed at read time.',
+       explanation:receipt.status==='0x1'?'The receipt reports success. It does not prove a user-intended business outcome.':
+         'The receipt reports failure. It does not identify a specific cause.',
+       source:'https://fraxscan.com/tx/'+id}};
+   }catch{}
+ }
+ return {ok:false,error:'receipt_unavailable_or_unverified'};
+}
