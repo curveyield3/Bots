@@ -16,11 +16,17 @@ const answers=[
    'CurveYield Markets lets creators set up lending markets without code. Creators can earn market creator fees and choose a specialized interest rate model, which governs how borrowing rates change.'],
 ];
 const positive=n=>Number.isSafeInteger(n)&&n>0;
+export function communityActor(m,group){
+  if(m?.chat?.type!=='supergroup'||String(m.chat.id)!==group||m.is_automatic_forward||m.forward_origin)return null;
+  if(m.sender_chat)return m.sender_chat.type==='supergroup'&&String(m.sender_chat.id)===group?Number(group):null;
+  return m.from?.is_bot===false&&positive(m.from.id)?m.from.id:null;
+}
+export const introYieldReply='Lulz welcome. 🤖 I’d start with the yield that lasts, not just the biggest APY. Are you after stablecoin yield, or are you open to assets that swing in price?';
 export function communityQuestion(update,{group,bot,now}){
   const m=update?.message, value=m?.text;
-  if(!positive(update?.update_id)||!positive(m?.message_id)||!positive(m?.from?.id)||m.from.is_bot!==false||
-     m.chat?.type!=='supergroup'||String(m.chat.id)!==group||!positive(m.date)||m.date<=now-120||m.date>now+10||
-     m.sender_chat||m.forward_origin||m.is_automatic_forward||
+  const actor=communityActor(m,group);
+  if(!positive(update?.update_id)||!positive(m?.message_id)||actor===null||
+     !positive(m.date)||m.date<=now-120||m.date>now+10||
      (m.reply_to_message&&String(m.reply_to_message.from?.id)!==bot)||
      typeof value!=='string'||value.length>420||
      m.entities?.some?.(x=>['blockquote','expandable_blockquote','url','text_link','bot_command'].includes(x?.type)))return null;
@@ -35,12 +41,13 @@ export function communityQuestion(update,{group,bot,now}){
   const addressed=text.replace(/@yabadabobot\b/giu,'').trim();
   const greeting=/^(?:hi|hey|hello|gm|good (?:morning|evening)|you there|welcome|hey there)\b/iu.test(addressed);
   const thanks=/^(?:thanks|thank you|ty|much appreciated|glad you’re here|glad you're here)\b/iu.test(addressed);
-  const fallback=direct&&matched<0&&!docs?thanks?
+  const introResponse=/^i (?:came|am here|’m here|'m here)\b/iu.test(addressed)&&/\b(?:defi|yield|yields|strat|strats|strategy)\b/iu.test(addressed);
+  const fallback=matched<0&&!docs&&introResponse?{id:6,copy:introYieldReply}:direct&&matched<0&&!docs?thanks?
     {id:2001,copy:'Anytime. 🤖'}:greeting||!addressed?
     {id:2000,copy:'Hey, I’m here! 🤖 What brought you to CurveYield?'}:
     {id:2002,copy:question?'I’m here. I don’t have a verified answer to that one yet. The docs are a good place to check: https://docs.curveyield.com/.':'I’m here! 🤖 What would you like to talk about?'}:null;
   if(matched<0&&!docs&&!fallback)return null;
-  return {message:m.message_id,actor:m.from.id,topic:positive(m.message_thread_id)?m.message_thread_id:0,
+  return {message:m.message_id,actor,topic:positive(m.message_thread_id)?m.message_thread_id:0,
     answer:docs?1000+docs.id:fallback?.id??matched,copy:docs?.text??fallback?.copy??answers[matched][1],direct};
 }
 export class CommunityFAQ {
@@ -67,15 +74,14 @@ export class CommunityFAQ {
     return this.#send(q,now);
   }
   #cancelAnswered(m,now){
-    const human=m?.from?.is_bot===false&&positive(m.from.id)&&String(m.chat?.id)===this.group&&
-      m.chat?.type==='supergroup'&&positive(m.date)&&m.date>now-120&&m.date<=now+10&&!m.sender_chat&&
-      !m.forward_origin&&!m.is_automatic_forward;
+    const actor=communityActor(m,this.group);
+    const human=actor!==null&&positive(m.date)&&m.date>now-120&&m.date<=now+10;
     const reply=m?.reply_to_message, t=typeof m?.text==='string'?m.text.trim():'';
     if(!human||!positive(reply?.message_id)||t.length<12||t.length>3000||
       !/\p{L}/u.test(t)||/^(?:[>/"“‘?]|(?:what|where|how|why|who|when|does|did|is|are|anyone|idk|not sure|i don.t know)\b)/iu.test(t)||
       /[?]$/u.test(t))return false;
     return this.sql.exec("UPDATE community_faq_queue SET state='answered' WHERE message=? AND actor<>? AND actor=? AND topic=? AND state='pending'",
-      reply.message_id,m.from.id,reply.from?.id??0,m.message_thread_id??0).rowsWritten===1;
+      reply.message_id,actor,reply.sender_chat?.type==='supergroup'&&String(reply.sender_chat.id)===this.group?Number(this.group):reply.from?.id??0,m.message_thread_id??0).rowsWritten===1;
   }
   nextWake(){
     if(!this.schedule)return null;
@@ -93,7 +99,7 @@ export class CommunityFAQ {
       if(row.due<now-120){
         this.sql.exec("UPDATE community_faq_queue SET state='expired' WHERE message=? AND state='pending'",row.message);continue;
       }
-      await this.#send({...row,copy:row.answer>=1000?knowledgeCopy(row.answer-1000):answers[row.answer]?.[1]},now,{queued:true});
+      await this.#send({...row,copy:row.answer===6?introYieldReply:row.answer>=1000?knowledgeCopy(row.answer-1000):answers[row.answer]?.[1]},now,{queued:true});
     }
     await this.arm();
   }

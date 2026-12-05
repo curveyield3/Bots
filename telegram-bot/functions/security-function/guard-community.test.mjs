@@ -116,3 +116,17 @@ test('direct unknown questions get an honest fallback, never an invented protoco
     assert.match(k.calls[0].body.text,/don’t have a verified answer/);
   }finally{k.db.close()}
 });
+test('same-group anonymous administrator posts engage but outside channels and forwards do not',async()=>{
+  const k=f({schedule:true});try{
+    const role={from:{id:1087968824,is_bot:true},sender_chat:{id:Number(group),type:'supergroup'}};
+    const post='i came here for the lulz and the mad defi strats - i need to max my yields';
+    for(const more of [{sender_chat:{id:-100555,type:'channel'}},{is_automatic_forward:true},{forward_origin:{type:'channel'}}]){
+      await k.open().observe(k.msg(post,1,20,{...role,...more}));
+      assert.equal(k.alarms.length,0);
+    }
+    await k.open().observe(k.msg(post,15,20,role));assert.equal(k.alarms.length,1);
+    k.advance(360);await k.open().alarm();
+    assert.equal(k.calls[0].body.reply_parameters.message_id,15);
+    assert.match(k.calls[0].body.text,/stablecoin yield/);
+  }finally{k.db.close()}
+});

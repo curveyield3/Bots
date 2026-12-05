@@ -6,7 +6,7 @@ import {telegramClient} from './yabadabo-telegram-adapter.mjs';
 import {DAO,BOT,WEBHOOK,YabadaboRollout,scopedHumanUpdate,inspectTelegram} from './yabadabo-rollout.mjs';
 
 import {PublicIntro} from './guard-public-intro.mjs';
-import {CommunityFAQ} from './guard-community.mjs';
+import {CommunityFAQ,communityActor} from './guard-community.mjs';
 import {canaryUsers,telegramGuardCanary} from './guard-telegram-canary.mjs';
 import {privateCaptchaEvent} from './guard-telegram-image-flow.mjs';
 
@@ -119,7 +119,7 @@ export default {async fetch(request,env,ctx){
       method:'POST',headers:{'Content-Type':'application/json'},body});
     if(verified.status!==204)return reply({ok:false},503);
   }
-  if(!scopedHumanUpdate(update,now()))return seen;
+  if(!scopedHumanUpdate(update,now())&&!(update.message?.sender_chat&&communityActor(update.message,DAO)!==null))return seen;
   const delivered=await stub.fetch('https://yabadabo.internal/rollout-update',{
     method:'POST',headers:{'Content-Type':'application/json'},body});
   return delivered.status===204?seen:reply({ok:false},503);
