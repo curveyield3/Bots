@@ -85,7 +85,7 @@ export function liveModeration(store,{call,group,bot,clock,secret,policy,ledger}
     const role=await transport.readRole({group,user:event.user});
     if(role?.role!=='member')return [];
     const out=await extractFixtureEvidence(update,group,now,secret,{
-      role:{...event,value:role.role,observedAt:role.at},policy});
+      role:{...event,value:role.role,observedAt:role.at},policy,officialRoleChecks:true});
     const plan=store.attachLiveEvidence(event,out.evidence,clock());
     if(!plan)return [];
     return run(event);

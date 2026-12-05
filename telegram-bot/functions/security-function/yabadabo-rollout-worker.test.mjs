@@ -79,3 +79,18 @@ test('CAPTCHA staging dispatches only a consenting numeric account from the conf
   assert.equal((await worker.fetch(send(join()),f.env)).status,204);
   assert.equal(f.hits.includes('/captcha-update'),false);
 });
+test('live guard scopes real-shaped delivery to fresh members in the official DAO',async()=>{
+  const f=fixture();
+  f.env.YABADABO_CAPTCHA_MODE='live';
+  const membership=(chat=DAO,is_bot=false,status='member',old='left')=>{
+    const user={id:70123,is_bot};
+    return {update_id:70,chat_member:{chat:{id:Number(chat),type:'supergroup'},
+      date:Math.floor(Date.now()/1000),old_chat_member:{status:old,user},new_chat_member:{status,user}}};
+  };
+  for(const u of [membership('-1001234567890'),membership(DAO,true),membership(DAO,false,'administrator'),membership(DAO,false,'member','restricted')]){
+    assert.equal((await worker.fetch(send(u),f.env)).status,204);
+    assert.equal(f.hits.includes('/captcha-update'),false);
+  }
+  assert.equal((await worker.fetch(send(membership()),f.env)).status,204);
+  assert.equal(f.hits.filter(p=>p==='/captcha-update').length,1);
+});

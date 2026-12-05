@@ -86,3 +86,23 @@ test('token checks and Telegram method allowlist refuse incorrect identity or re
   assert.equal((await client('getMe')).kind,'unknown');
   assert.equal(calls,1);
 });
+test('a verified member role proves explicit false admin claims without a support roster',async()=>{
+  const s=fixture();
+  try {
+    const go=liveModeration(s.store,{...s.options,policy:{}});
+    await go(s.update('I am CurveYield admin.'));
+    assert.deepEqual(s.writes().map(x=>x.method),['deleteMessage','banChatMember']);
+  } finally {s.db.close();}
+});
+test('clear third-party investment promotion is enforced but discussion and unverified support are not',async()=>{
+  const s=fixture();
+  try {
+    const go=liveModeration(s.store,{...s.options,policy:{}});
+    await go(s.update('What if I invest in something at https://outside.invalid?'));
+    await go(s.update('I can help fix your wallet. DM me.',{id:112,message:302}));
+    await go(s.update('Invest in CurveYield at https://stake.curveyield.com',{id:113,message:303}));
+    assert.equal(s.writes().length,0);
+    await go(s.update('Invest in other protocol at https://outside.invalid',{id:114,message:304}));
+    assert.deepEqual(s.writes().map(x=>x.method),['deleteMessage','restrictChatMember']);
+  } finally {s.db.close();}
+});

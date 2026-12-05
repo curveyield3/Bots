@@ -85,7 +85,7 @@ export class YabadaboRollout {
     // Do not start or continue a friendly exchange on a moderated message.
     if(!outcomes.length)this.welcome.observe(update);
     await this.arm();
-    return true;
+    return outcomes.length?'moderated':true;
   }
   async alarm(){
     const now=this.clock();

@@ -6,6 +6,9 @@ const fresh=(at,now)=>Number.isSafeInteger(at)&&at>=now-15&&at<=now;
 const dm=/^(?:(?:hey\s+)?@([a-z][a-z0-9_]{4,31})[,:]?\s+)?(?:please\s+)?(?:dm|pm|message|ping) me\b/u;
 const claim=/^(?:i am|i'm|i’m)\s+(?:(?:an?|the)\s+)?(?:(?:official\s+)?curveyield\s+)?(?:admin(?:istrator)?|moderator|support(?: agent)?)\b/u;
 const scopedClaim=/^(?:i am|i'm|i’m)\s+(?:(?:an?|the)\s+)?(?:official\s+)?curveyield\s+(?:admin(?:istrator)?|moderator|support(?: agent)?)(?=$|[,.!;\s])/u;
+const explicitAdmin=/^(?:i am|i'm|i’m)\s+(?:(?:an?|the)\s+)?(?:official\s+)?curveyield\s+(?:admin(?:istrator)?|moderator)(?=$|[,.!;\s])/u;
+const externalInvestment=/^(?:please\s+)?(?:invest in|deposit (?:in|into)|stake (?:with|on))\s+/u;
+const officialHost=h=>h==='curveyield.com'||h==='curveyield.org'||h.endsWith('.curveyield.com')||h.endsWith('.curveyield.org');
 const offer=/^i (?:can|will) (?:help|support|fix|resolve)\b.{0,90}\b(?:wallet|transaction|account|withdrawal|bridge)\b/u;
 const solicit=/^(?:please\s+)?(?:buy|invest in|deposit (?:in|into)|stake (?:with|on)|join)\s+/u;
 const openLink=/^(?:please\s+)?(?:click|visit|open|go to|use)\s+/u;
@@ -64,7 +67,7 @@ export async function extractFixtureEvidence(update,group,now,secret,context){
   else if(bad)out.reviewCandidate=true;
   if(claim.test(text)){
     // A fresh member role alone does not establish who's authorized to claim support.
-    if(scopedClaim.test(text)&&knownUnauthorized)
+    if((context.officialRoleChecks===true&&explicitAdmin.test(text)&&!isAuthorized)||(scopedClaim.test(text)&&knownUnauthorized))
       out.verifiedFacts.push('admin-impersonation');
     else if(!isAuthorized)out.reviewCandidate=true;
   } else if(offer.test(text)&&/\b(?:dm|pm|message) me\b/u.test(text)){
@@ -82,7 +85,8 @@ export async function extractFixtureEvidence(update,group,now,secret,context){
     out.relationship=targetOK?proof.value:'unknown';
     out.verifiedFacts.push('dm-solicitation');
   }
-  if(external&&solicit.test(text))out.verifiedFacts.push('external-promotion');
+  if((external&&solicit.test(text))||(context.officialRoleChecks===true&&externalInvestment.test(text)&&!text.includes('curveyield')&&
+    urls.length>0&&urls.every(u=>!officialHost(u.hostname))&&new Set(urls.map(u=>u.hostname)).size===1))out.verifiedFacts.push('external-promotion');
   else if(solicit.test(text))out.reviewCandidate=true;
   return {event,evidence:out};
 }
