@@ -9,7 +9,7 @@ export const receiptToolDefinition=Object.freeze({
  error_schema:Object.freeze(['invalid_arguments','receipt_unavailable_or_unverified','invalid_result'])
 });
 function error(code){return{ok:false,error:{code}};}
-export async function executePublicReceiptTool(args,{inspector=inspectFraxtalReceipt}={}){
+export async function executePublicReceiptTool(args,{inspector=inspectFraxtalReceipt,onProviderFailure=()=>{}}={}){
  if(!args||Object.getPrototypeOf(args)!==Object.prototype||
     Object.keys(args).sort().join(',')!=='chain_id,transaction_hash'||
     args.chain_id!==252||typeof args.transaction_hash!=='string'||!hashPattern.test(args.transaction_hash))return error('invalid_arguments');
@@ -17,7 +17,7 @@ export async function executePublicReceiptTool(args,{inspector=inspectFraxtalRec
  let timer;
  try{
    const result=await Promise.race([
-     Promise.resolve().then(()=>inspector(hash)),
+     Promise.resolve().then(()=>inspector(hash,{onProviderFailure})),
      new Promise(resolve=>{timer=setTimeout(()=>resolve(null),timeout);})
    ]);
    if(!result?.ok)return error('receipt_unavailable_or_unverified');

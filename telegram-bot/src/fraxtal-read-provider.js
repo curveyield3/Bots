@@ -7,6 +7,8 @@ let serial=0;
 async function boundedRpc(fetcher,url,method,params) {
   const ctrl=new AbortController();
   const deadline=setTimeout(()=>ctrl.abort(),timeout);
+  // A transaction can include sizable calldata even though the reply never includes it.
+  const byteLimit=method==='eth_getTransactionByHash'?131072:32768;
   try {
     const id=++serial;
     const response=await fetcher(url,{method:'POST',redirect:'error',signal:ctrl.signal,
@@ -20,7 +22,7 @@ async function boundedRpc(fetcher,url,method,params) {
       const {value,done}=await reader.read();
       if(done)break;
       length+=value.byteLength;
-      if(length>32768){await reader.cancel();throw Error('rpc_oversize');}
+      if(length>byteLimit){await reader.cancel();throw Error('rpc_oversize');}
       text+=decoder.decode(value,{stream:true});
     }
     const rpc=JSON.parse(text+decoder.decode());
@@ -62,22 +64,26 @@ export async function readPinnedRegistryAddress(contractId,chainId,viewName,{fet
 const transactionHash=/^0x[0-9a-f]{64}$/i;
 const quantity=/^0x(?:0|[1-9a-f][0-9a-f]{0,15})$/i;
 const address=/^0x[0-9a-f]{40}$/i;
+const receiptProviders=Object.freeze([...PROVIDERS,'https://fraxtal-rpc.publicnode.com/']);
+const receiptErrors=new Set(['rpc_http','rpc_body','rpc_oversize','rpc_invalid','rpc_chain_mismatch','rpc_checkpoint_mismatch','receipt_inconsistent','receipt_not_canonical','receipt_deadline']);
 // Public-chain evidence only. No replay, writes, arbitrary RPC, or wallet state.
-export async function inspectFraxtalReceipt(hash,{fetcher=fetch}={}){
+export async function inspectFraxtalReceipt(hash,{fetcher=fetch,onProviderFailure=()=>{}}={}){
  if(typeof hash!=='string'||!transactionHash.test(hash))return {ok:false,error:'invalid_transaction_hash'};
  const id=hash.toLowerCase();
- for(const url of PROVIDERS){
+ const deadline=Date.now()+20500;
+ const timedFetch=(...args)=>{if(Date.now()>=deadline)throw Error('receipt_deadline');return fetcher(...args);};
+ for(const [i,url] of receiptProviders.entries()){
    try{
-     await validateProvider(fetcher,url);
-     const tx=await boundedRpc(fetcher,url,'eth_getTransactionByHash',[id]);
-     const receipt=await boundedRpc(fetcher,url,'eth_getTransactionReceipt',[id]);
+     await validateProvider(timedFetch,url);
+     const tx=await boundedRpc(timedFetch,url,'eth_getTransactionByHash',[id]);
+     const receipt=await boundedRpc(timedFetch,url,'eth_getTransactionReceipt',[id]);
      if(tx?.hash?.toLowerCase()!==id||receipt?.transactionHash?.toLowerCase()!==id||
         !quantity.test(receipt.blockNumber??'')||!transactionHash.test(receipt.blockHash??'')||
         receipt.blockNumber!==tx.blockNumber||receipt.blockHash!==tx.blockHash||
         !quantity.test(receipt.transactionIndex??'')||receipt.transactionIndex!==tx.transactionIndex||
         receipt.to!==tx.to||!['0x0','0x1'].includes(receipt.status)||
         (receipt.to!==null&&!address.test(receipt.to??'')))throw Error('receipt_inconsistent');
-     const block=await boundedRpc(fetcher,url,'eth_getBlockByNumber',[receipt.blockNumber,false]);
+     const block=await boundedRpc(timedFetch,url,'eth_getBlockByNumber',[receipt.blockNumber,false]);
      const index=Number.parseInt(receipt.transactionIndex,16);
      if(block?.hash!==receipt.blockHash||block.number!==receipt.blockNumber||
         !Number.isSafeInteger(index)||!Array.isArray(block.transactions)||block.transactions[index]?.toLowerCase()!==id)
@@ -90,7 +96,11 @@ export async function inspectFraxtalReceipt(hash,{fetcher=fetch}={}){
        explanation:receipt.status==='0x1'?'The receipt reports success. It does not prove a user-intended business outcome.':
          'The receipt reports failure. It does not identify a specific cause.',
        source:'https://fraxscan.com/tx/'+id}};
-   }catch{}
+   }catch(e){
+     const reason=receiptErrors.has(e?.message)?e.message:e?.name==='AbortError'?'rpc_timeout':'rpc_transport';
+     onProviderFailure({event:'fraxtal_receipt_provider_unavailable',provider:i+1,reason});
+     if(Date.now()>=deadline)break;
+   }
  }
  return {ok:false,error:'receipt_unavailable_or_unverified'};
 }

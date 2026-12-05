@@ -14,11 +14,11 @@ const original=globalThis.fetch;
 globalThis.fetch=async(url,request)=>{
   const data=JSON.parse(request.body);
   if(url.startsWith('https://api.telegram.org/')){assert.match(url,/\/sendMessage$/);out.push(data);return Response.json({ok:true});}
-  assert(['https://rpc.frax.com/','https://fraxtal.gateway.tenderly.co/'].includes(url));
+  assert(['https://rpc.frax.com/','https://fraxtal.gateway.tenderly.co/','https://fraxtal-rpc.publicnode.com/'].includes(url));
   calls.push(data.method);
   const tx={to,blockNumber:block,blockHash,transactionIndex:'0x0'};
   const result={eth_chainId:'0xfc',eth_getBlockByNumber:{number:block,hash:blockHash,transactions:[mismatch?'0x'+'3'.repeat(64):hash]},
-    eth_getTransactionByHash:{...tx,hash},eth_getTransactionReceipt:{...tx,transactionHash:hash,status}}[data.method];
+    eth_getTransactionByHash:{...tx,hash,input:'0x'+'a'.repeat(35000)},eth_getTransactionReceipt:{...tx,transactionHash:hash,status}}[data.method];
   return Response.json({jsonrpc:'2.0',id:data.id,result});
 };
 async function run(update_id,text=command,group=false){
@@ -28,7 +28,7 @@ async function run(update_id,text=command,group=false){
   await Promise.all(pending);
 }
 try{
-  await run(111);assert.match(out.at(-1).text,/succeeded in block/);assert(out.at(-1).text.endsWith('https://fraxscan.com/tx/'+hash));assert.equal(out.at(-1).chat_id,22);
+  await run(111);assert.match(out.at(-1).text,/succeeded in block/);assert(out.at(-1).text.endsWith('https://fraxscan.com/tx/'+hash));assert.equal(out.at(-1).chat_id,22);assert(!out.at(-1).text.includes('a'.repeat(100)));
   const first=calls.length;await run(111);assert.equal(calls.length,first);assert.equal(out.length,1);
   status='0x0';await run(112);assert.match(out.at(-1).text,/failed in block/);assert.match(out.at(-1).text,/does not identify the cause/);
   mismatch=true;await run(113);assert.match(out.at(-1).text,/couldn.t verify/i);assert(!out.at(-1).text.includes(hash));

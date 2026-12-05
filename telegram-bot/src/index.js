@@ -82,7 +82,9 @@ export async function webhook(r,e,ctx){
             if(publicRequest.kind==='receipt_disabled'){await reply(e,m,'Transaction lookup is not enabled yet.');return;}
             if(publicRequest.kind==='receipt_usage'){await reply(e,m,'Use /tx fraxtal followed by a public transaction hash. Never share a private key.');return;}
             if(!await admitPublicQuestion(e,m)){await reply(e,m,'The bot has reached a usage limit. Please try again later.');return;}
-            const receipt=await executePublicReceiptTool({chain_id:252,transaction_hash:publicRequest.hash});
+            const receipt=await executePublicReceiptTool({chain_id:252,transaction_hash:publicRequest.hash},{
+              onProviderFailure:detail=>console.warn(JSON.stringify(detail))
+            });
             const d=receipt.data;
             await reply(e,m,receipt.ok?'Fraxtal transaction '+(d.status==='success'?'succeeded':'failed')+' in block '+d.block+'.\n'+d.explanation+'\n'+d.source:unavailable);
             return;
