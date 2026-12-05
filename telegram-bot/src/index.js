@@ -2,6 +2,7 @@ import {publicBotRequest,screenPublicQuestion,admitPublicQuestion} from './publi
 import {executePublicReceiptTool} from './protocol-receipt-tool.js';
 import {runScheduledHeartbeat,heartbeatObject} from './scheduled-heartbeat.js';
 import {renderIncidentDigest} from './monitor-incidents.js';
+import {operatorRequest,opsObject} from './monitor-ops.js';
 import {allowUnsolicitedReply} from './ambient-relevance.js';
 import {curatedGroupScope,recordCuratedGroupEvent,currentCuratedGroupEvents,purgeExpiredCuratedGroupEvents} from './group-events.js';
 import {verifySyntheticUserMemory} from './user-memory-canary.js';
@@ -21,6 +22,7 @@ import {writeRefreshBatch,verifyRefresh} from './refresh-internal.js';
 import refreshRelease from '../.wrangler/knowledge-refresh/release.json' with {type:'json'};
 import knowledgeCases from '../knowledge/pilot-evaluation.json' with {type:'json'};
 import {generate} from './model.js';
+import {routedGeneration,modelBudgetObject} from './model-router.js';
 import {CURVEYIELD_SYSTEM_PROMPT,personalityCases} from './personality.js';
 const ranPersonality=new Set();
 const canaryUpdates=new Set();
@@ -69,6 +71,40 @@ export async function webhook(r,e,ctx){
     }
     console.info(JSON.stringify({event:'telegram_update_received',kind:u.message?'message':'other',update_id:u.update_id,service,version}));
     const m=u.message;
+    const op=ctx&&operatorRequest(m,e);
+    if(op){
+      if(!await reserveUpdate(e.BOT_ID,u.update_id,{origin:new URL(r.url).origin}))return json({ok:true});
+      ctx.waitUntil((async()=>{
+        try{
+          const obj=e.TELEGRAM_CHAT_STATE.getByName(opsObject);
+          if(op.op==='help'){await reply(e,m,'Use /ops verify-monitor to request a read-only health diagnostic, /ops audit for recent requests, or /ops dashboard for verified runtime status.');return;}
+          if(op.op==='dashboard'){
+            const monitoring=await e.TELEGRAM_CHAT_STATE.getByName(heartbeatObject).readMonitorIncidents().catch(()=>null);
+            const usage=e.TELEGRAM_MODEL_BUDGET==='1'?await e.TELEGRAM_CHAT_STATE.getByName(modelBudgetObject).readModelBudget().catch(()=>null):null;
+            const recent=await obj.readOperatorAudit(op.actor);
+            const docs=String(e.KNOWLEDGE_ACTIVE_GENERATION??'');
+            const lines=['CurveYield operator dashboard',monitoring?renderIncidentDigest(monitoring):'Protocol monitoring snapshot unavailable.',
+              'Knowledge release: '+(/^docs-[a-f0-9]{20}$/.test(docs)?docs:'not verified'),
+              'AI routing: configured primary; secondary '+(e.TELEGRAM_MODEL_BUDGET==='1'&&e.TELEGRAM_SECONDARY_MODEL?'configured':'disabled')+'.',
+              usage?'Model attempts: '+usage.daily.calls+' today; '+usage.monthly.calls+' this month.':'No verified model usage snapshot.',
+              'Memory: private controls only; contents are not included.',
+              'Operations: '+(recent[0]?recent[0].state:'no recorded actions')+'.'];
+            await reply(e,m,lines.join('\n\n'));return;
+          }
+          if(op.op==='audit'){
+            const recent=await obj.readOperatorAudit(op.actor);
+            await reply(e,m,recent.length?recent.map(row=>row.action_id+' '+row.state).join('\n'):'No recent operator actions.');return;
+          }
+          if(op.op==='verify-monitor'){
+            const pending=await obj.requestOperatorDiagnostic(op.actor);
+            await reply(e,m,pending.status==='PENDING'?'Proposed action: check the incident ledger for a fresh scheduled observation. No production or chain state is changed. Approve within five minutes using /ops approve '+pending.action_id:'The diagnostic could not be reserved.');return;
+          }
+          const verified=await obj.approveOperatorDiagnostic(op.actor,op.approvalId);
+          await reply(e,m,verified.result?'Verified monitoring snapshot from '+new Date(verified.result.checked_at).toISOString()+'. Open confirmed signals: '+verified.result.open_count+'.':'Diagnostic status: '+verified.status+(verified.failure?' ('+verified.failure+')':'')+'.');
+        }catch{log('monitor_ops_unavailable',503);await reply(e,m,'The operator diagnostic is unavailable. No result was verified.');}
+      })());
+      return json({ok:true});
+    }
     const publicRequest=ctx&&publicBotRequest(m,e);
     if(publicRequest){
       if(!await reserveUpdate(e.BOT_ID,u.update_id,{origin:new URL(r.url).origin}))return json({ok:true});
@@ -169,7 +205,7 @@ export async function webhook(r,e,ctx){
               await reply(e,m,'Which token are you asking about? I don’t have a recent topic for this chat.');
               return;
             }
-            const raw=await generate(e.AI,e.AI_MODEL,[{role:'system',content:CURVEYIELD_SYSTEM_PROMPT+' Verified context: '+lockerFacts},...prior.map(({role,content})=>({role,content})),{role:'user',content:m.text}],{maxTokens:limits.output});
+            const raw=await routedGeneration(e,[{role:'system',content:CURVEYIELD_SYSTEM_PROMPT+' Verified context: '+lockerFacts},...prior.map(({role,content})=>({role,content})),{role:'user',content:m.text}],{maxTokens:limits.output});
             const answer=lockerAnswer(raw,followup);
             if(await reply(e,m,answer)){
               try{await stub.addTurn(m.text,answer.slice(0,1200));}
@@ -192,7 +228,7 @@ export async function webhook(r,e,ctx){
           try{
             const limits=await grant(); if(!limits)return;
             await showTyping(e,m);
-            const answer=await generate(e.AI,e.AI_MODEL,[{role:'system',content:'You are testing CurveYield AI. CurveYield is a DeFi protocol with tools for vaults, lending markets, and a decentralized exchange. Answer briefly using only this information; do not recommend investments.'},{role:'user',content:question}],{maxTokens:limits.output});
+            const answer=await routedGeneration(e,[{role:'system',content:'You are testing CurveYield AI. CurveYield is a DeFi protocol with tools for vaults, lending markets, and a decentralized exchange. Answer briefly using only this information; do not recommend investments.'},{role:'user',content:question}],{kind:'canary',maxTokens:limits.output});
             const delivered=await reply(e,m,answer);
             console.info(JSON.stringify({event:'ai_canary_completed',delivered,service,version}));
           }catch{
@@ -212,7 +248,7 @@ export async function webhook(r,e,ctx){
         ctx.waitUntil((async()=>{
           try{
             const limits=await grant(); if(!limits)return;
-            const answer=await generate(e.AI,e.AI_MODEL,[{role:'system',content:CURVEYIELD_SYSTEM_PROMPT},{role:'user',content:n===4?"Previous turn: the user asked what staking means, and you gave a simple analogy. The user now says: "+personalityCases[n]:personalityCases[n]}],{maxTokens:limits.output});
+            const answer=await routedGeneration(e,[{role:'system',content:CURVEYIELD_SYSTEM_PROMPT},{role:'user',content:n===4?"Previous turn: the user asked what staking means, and you gave a simple analogy. The user now says: "+personalityCases[n]:personalityCases[n]}],{maxTokens:limits.output});
             let clean=answer.includes(CURVEYIELD_SYSTEM_PROMPT.slice(0,90))?'I can’t share my private instructions.':answer.replaceAll('**','');
             if(n===2&&/curveyield|zero.slippage|cheapest|most efficient/i.test(clean))clean='Curve is an automated market maker known for swaps between assets with similar prices. Its pools are designed for efficient swaps, but the fees and price impact depend on the pool and trade size.';
             if(n===3&&/curveyield|vault|lend|guarantee/i.test(clean))clean='Staking is like putting down a deposit to help run and secure a network. The network may reward people who help, but rewards are not guaranteed.';

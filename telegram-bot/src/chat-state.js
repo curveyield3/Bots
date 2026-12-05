@@ -8,6 +8,8 @@ import {sampleFraxtalRpcAlarm} from './rpc-monitor.js';
 import {sampleFraxtalMarketsAlarm} from './markets-config-monitor.js';
 import {sampleBoostHubMarketAlarm} from './boosthub-market-monitor.js';
 import {collectIncidentSamples,readIncidentLedger} from './monitor-incidents.js';
+import {opsObject,requestMonitorOperation,approveMonitorOperation,readMonitorOpsAudit} from './monitor-ops.js';
+import {modelBudgetObject,reserveModelBudget,modelBudgetSnapshot} from './model-router.js';
 export class TelegramChatState extends DurableObject {
   constructor(ctx,env){
     super(ctx,env);
@@ -39,6 +41,16 @@ export class TelegramChatState extends DurableObject {
     const oldest=this.window.purge();
     if(oldest!==null)await this.ctx.storage.setAlarm(oldest+recentWindowRetentionMs);
   }
+  async reserveModelUsage(reservation){return this.ctx.id.name===modelBudgetObject&&this.env.TELEGRAM_MODEL_BUDGET==='1'?reserveModelBudget(this.ctx.storage,reservation):false;}
+  async readModelBudget(){return this.ctx.id.name===modelBudgetObject?modelBudgetSnapshot(this.ctx.storage):null;}
+  canRunOps(actor){return this.ctx.id.name===opsObject&&this.env.TELEGRAM_OPS_ENABLED==='1'&&Number.isSafeInteger(actor)&&actor>0&&String(actor)===this.env.OPS_ADMIN_TELEGRAM_ID;}
+  async requestOperatorDiagnostic(actor){
+    return this.canRunOps(actor)?requestMonitorOperation(this.ctx.storage,actor):{status:'denied'};
+  }
+  async approveOperatorDiagnostic(actor,id){
+    return this.canRunOps(actor)?approveMonitorOperation(this.ctx.storage,actor,id,()=>this.env.TELEGRAM_CHAT_STATE.getByName(heartbeatObject).readMonitorIncidents()):{status:'denied'};
+  }
+  async readOperatorAudit(actor){return this.canRunOps(actor)?readMonitorOpsAudit(this.ctx.storage,actor):[];}
   async readMonitorIncidents(){
     if(this.ctx.id.name!==heartbeatObject)return null;
     return readIncidentLedger(this.ctx.storage);

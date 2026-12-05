@@ -1,11 +1,13 @@
+export const primaryModel='@cf/zai-org/glm-4.7-flash';
+export const secondaryModel='@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 export async function generate(ai,model,messages,{maxTokens=384,timeoutMs=15000}={}){
   let timer;
-  if(model!=='@cf/zai-org/glm-4.7-flash'||typeof ai?.run!=='function')throw Error('model_unavailable');
+  if(![primaryModel,secondaryModel].includes(model)||typeof ai?.run!=='function')throw Error('model_unavailable');
   if(!Array.isArray(messages)||messages.length<2||messages.length>12||messages.length%2!==0||messages[0]?.role!=='system'||messages.some((m,i)=>(i>0&&m.role!==(i%2===1?'user':'assistant'))||typeof m.content!=='string'||!m.content.trim()||m.content.length>3000)||messages.reduce((n,m)=>n+m.content.length,0)>15000)throw Error('invalid_messages');
   if(!Number.isSafeInteger(maxTokens)||maxTokens<16||maxTokens>512||!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>16000)throw Error('unsafe_model_limits');
   try{
     const watchdog=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('inference_timeout')),timeoutMs);});
-    const response=await Promise.race([Promise.resolve().then(()=>ai.run(model,{messages,max_completion_tokens:maxTokens,temperature:0.25,stream:false,chat_template_kwargs:{enable_thinking:false}})),watchdog]);
+    const response=await Promise.race([Promise.resolve().then(()=>ai.run(model,model===primaryModel?{messages,max_completion_tokens:maxTokens,temperature:0.25,stream:false,chat_template_kwargs:{enable_thinking:false}}:{messages,max_tokens:maxTokens,temperature:0.25,stream:false})),watchdog]);
     const usage=response?.usage??response?.result?.usage;
     if(usage){
       const values={};
