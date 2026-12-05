@@ -1,3 +1,4 @@
+import {normalizeModeration} from './guard-moderation.mjs';
 // SPDX-License-Identifier: GPL-3.0-only
 const header = 'X-Telegram-Bot-Api-Secret-Token';
 const bytes = new TextEncoder();
@@ -71,7 +72,10 @@ export async function handleTelegram(request, env, now=Math.floor(Date.now()/100
   if(!/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type')??''))return res(415);
   const source=await boundedJson(request);
   if(!source||!positive(source.update_id))return res(400);
-  const clean=normalizeUpdate(source,env.GUARD_GROUP_ID,now);
+  let clean=normalizeUpdate(source,env.GUARD_GROUP_ID,now);
+  if(!clean&&env.GUARD_MODERATION_FIXTURE==='enabled'&&env.GUARD_CLEANUP_FIXTURE==='enabled'&&
+     typeof env.GUARD_TEST_TRANSPORT?.fetch==='function'&&/^[A-Za-z0-9_]{5,32}$/.test(env.GUARD_FIXTURE_BOT??''))
+    clean=await normalizeModeration(source,env.GUARD_GROUP_ID,now,env.GUARD_WEBHOOK_SECRET);
   if(clean) {
     try { await env.GUARD_CHATS.getByName(clean.group).ingest(clean,now); }
     catch { return res(503); } // Telegram may retry; the durable receipt deduplicates it.

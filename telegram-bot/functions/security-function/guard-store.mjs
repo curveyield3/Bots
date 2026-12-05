@@ -1,3 +1,4 @@
+import {evaluateModeration} from './guard-moderation.mjs';
 // SPDX-License-Identifier: GPL-3.0-only
 import {transition} from './captcha.mjs';
 const MAX_AGE=86_400;
@@ -25,6 +26,10 @@ export class GuardStore {
     this.sql.exec('CREATE INDEX IF NOT EXISTS guard_challenge_member ON challenge(group_id,user_id,joined DESC)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS guard_challenge_age ON challenge(expires)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS guard_receipt_age ON receipt(expires)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS moderation_observation (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, plan TEXT NOT NULL)');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS guard_mod_age ON moderation_observation(expires)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS moderation_flood (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, snapshot TEXT NOT NULL)');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS guard_flood_age ON moderation_flood(expires)');
   }
   #add(id,due,payload) {
     const lane=payload.type==='telegram-update'?'flow':payload.type==='expiry'?'expiry':payload.job?.action==='delete-message'?'cleanup':
@@ -46,6 +51,22 @@ export class GuardStore {
       this.#add('expire:'+state.token,state.expiresAt,{type:'expiry',event:{
         token:state.token,group:state.group,user:state.user,kind:'expire',now:state.expiresAt}});
       return true;
+    });
+  }
+  observeModeration(event,evidence,now) {
+    return this.storage.transactionSync(()=>{
+      const id=[event.group,event.user,event.message,event.revision].join(':');
+      if(this.sql.exec('SELECT id FROM moderation_observation WHERE id=?',id).toArray().length)return null;
+      const key=[event.group,event.user,event.fingerprint].join(':');
+      const row=this.sql.exec('SELECT snapshot FROM moderation_flood WHERE id=? AND expires>?',key,now).toArray()[0];
+      const verdict=evaluateModeration(event,evidence,row?JSON.parse(row.snapshot):null,now);
+      if(verdict.flood)this.sql.exec('INSERT OR REPLACE INTO moderation_flood VALUES (?,?,?)',
+        key,Math.max(now,event.occurredAt)+15,JSON.stringify(verdict.flood));
+      const {actions,reason,muteSeconds,messages}=verdict;
+      const plan={incident:[event.group,event.user,event.message].join(':'),actions,reason,muteSeconds,messages,
+        mode:'fixture-proposal-only'};
+      this.sql.exec('INSERT INTO moderation_observation VALUES (?,?,?)',id,now+KEEP,JSON.stringify(plan));
+      return plan;
     });
   }
   memberChallenge(group,user) {
@@ -116,6 +137,8 @@ export class GuardStore {
     this.storage.transactionSync(()=>{
       this.sql.exec('DELETE FROM receipt WHERE expires<=?',now);
       this.sql.exec('DELETE FROM challenge WHERE expires<=?',now);
+      this.sql.exec('DELETE FROM moderation_observation WHERE expires<=?',now);
+      this.sql.exec('DELETE FROM moderation_flood WHERE expires<=?',now);
       this.sql.exec("DELETE FROM work WHERE created<=? AND (state!='leased' OR due<=?)",now-KEEP,now);
     });
   }
@@ -123,7 +146,8 @@ export class GuardStore {
     const r=this.sql.exec("SELECT MIN(value) AS next FROM ("+
       "SELECT MIN(due) AS value FROM work WHERE "+this.#scope(cleanup,flow,member)+" AND state IN ('queued','leased') "+
       "UNION ALL SELECT MIN(CASE WHEN state='leased' THEN MAX(created+?,due) ELSE created+? END) FROM work "+
-      "UNION ALL SELECT MIN(expires) FROM receipt UNION ALL SELECT MIN(expires) FROM challenge)",KEEP,KEEP).toArray()[0];
+      "UNION ALL SELECT MIN(expires) FROM receipt UNION ALL SELECT MIN(expires) FROM challenge "+
+      "UNION ALL SELECT MIN(expires) FROM moderation_observation UNION ALL SELECT MIN(expires) FROM moderation_flood)",KEEP,KEEP).toArray()[0];
     return r?.next??null;
   }
 }

@@ -37,7 +37,18 @@ export class GuardChat extends DurableObject {
         if(!r.ok&&r.status!==429)return {error_code:r.status};
         return r.json();
     };
-    const flow=this.#hasFlow()?makeFixtureFlow(this.guardStore,{group,clock,botName:this.env.GUARD_FIXTURE_BOT,call:fixtureCall}):undefined;
+    const captchaFlow=this.#hasFlow()?makeFixtureFlow(this.guardStore,{group,clock,botName:this.env.GUARD_FIXTURE_BOT,call:fixtureCall}):undefined;
+    const flow=captchaFlow?async event=>{
+      if(event.kind!=='moderation-message')return captchaFlow(event);
+      if(this.env.GUARD_MODERATION_FIXTURE!=='enabled'||event.group!==group)return {kind:'blocked'};
+      const response=await fixtureCall('fixtureModerationEvidence',event,'evidence:'+event.id,AbortSignal.timeout(4000));
+      if(response?.ok!==true){
+        if(response?.error_code===429)return {kind:'retry',afterSeconds:response.parameters?.retry_after};
+        return {kind:!response?.error_code||response.error_code>=500?'retry':'blocked'};
+      }
+      this.guardStore.observeModeration(event,response.evidence,clock());
+      return {kind:'done'};
+    }:undefined;
     const member=this.#hasMemberActions()?makeFixtureMemberAction(this.guardStore,{group,clock,call:fixtureCall}):undefined;
     await runGuardAlarm(this.guardStore,{group,clock,transport,flow,member});
     await this.#arm(this.guardStore.nextWake(!!transport,!!flow,!!member));
