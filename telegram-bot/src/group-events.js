@@ -46,8 +46,9 @@ export async function currentCuratedGroupEvents(db,scope,now=Date.now()){
     WHERE g.scope_key=? AND c.scope_kind=? AND g.recorded_at_ms<=? AND g.expires_at_ms>?
     ORDER BY g.recorded_at_ms DESC LIMIT 4`).bind(scope.scopeKey,scope.kind,now,now).all();
   const canonical = await Promise.all([...curated.entries()].map(async ([id,entry])=>
-    [await fingerprint('curveyield:curated-event:'+id),entry.blurb+'\n'+entry.url]));
-  const expected=new Map(canonical);
+    ({key:await fingerprint('curveyield:curated-event:'+id),body:entry.blurb+'\n'+entry.url})));
+  const expected=new Map();
+  for(const entry of canonical)expected.set(entry.key,entry.body);
   return (result?.results??[]).filter(row=>expected.get(row.event_key)===row.body).map(row=>row.body);
 }
 
