@@ -20,7 +20,7 @@ See [UPSTREAM.md](UPSTREAM.md) for Marie and JoinCaptchaBot attribution. API ref
 
 ## Isolated image candidate
 
-The candidate reuses the existing challenge lifecycle with an in-memory PNG and keyed answer proof. The verifier binds the exact private reply, member, group and token, counts up to three distinct submissions, and clears the proof on every terminal path. The main suite uses a synthetic renderer response. The separate real-image smoke test generated 640 × 360 PNGs with the pinned renderer, then exercised exact-prompt verification and cleanup planning. All 20 runs passed on Python 3.12.16 and Node 24.22.3; the test did not save or print images or answers. The Python adapter is not joined to the Worker; no moderation or join permissions changed. Before any rollout, connect the renderer without logging or retaining answers, make state changes atomic across concurrent replies, and supply an administrator-assisted route for members who cannot use the image. There is no measured resistance to automated solvers.
+The candidate reuses the existing challenge lifecycle with an in-memory PNG and keyed answer proof. The verifier binds the exact private reply, member, group and token, counts up to three distinct submissions, and clears the proof on every terminal path. The main suite uses a synthetic renderer response. The separate real-image smoke test generated 640 × 360 PNGs with the pinned renderer, then exercised exact-prompt verification and cleanup planning. All 20 runs passed on Python 3.12.16 and Node 24.22.3; the test did not save or print images or answers. The Python adapter is not joined to the Worker; no moderation or join permissions changed. Before any rollout, connect the renderer without logging or retaining answers, make state changes atomic across concurrent replies, and connect the administrator-assisted fixture to an authenticated operator workflow. There is no measured resistance to automated solvers.
 
 Offline suite including the image candidate: `node --test guard.test.mjs guard-image.test.mjs`.
 
@@ -33,3 +33,9 @@ GUARD_FIXTURE_PYTHON=/tmp/guard-renderer/bin/python node --test guard-image-real
 ```
 
 Run only the test, not the renderer CLI directly in a logged shell. The test reads renderer output in a bounded private pipe; its reported result never includes the answer or image.
+
+## Administrator-assisted option (offline fixture)
+
+Requesting help neither changes permissions nor extends the five-minute window. A fresh trusted administrator approval must match the group, applicant, challenge and latest member session. Approval uses the same SQLite transaction as an ordinary correct answer, so only one terminal result and one set of cleanup jobs commit. The operator identity is recorded, and the challenge proof is cleared. The fixture does not accept a role or decision from a Telegram message, send notifications, or verify live administrators. In production, bind the request to an authenticated member, resolve the administrator role at decision time, and enforce private, rate-limited notifications. A failed or expired CAPTCHA remains distinct from a disciplinary ban.
+
+Offline suite including assistance: `node --test guard.test.mjs guard-admin-help.test.mjs`.
