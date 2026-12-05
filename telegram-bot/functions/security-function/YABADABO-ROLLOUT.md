@@ -33,3 +33,7 @@ Untagged FAQ questions now wait a randomly selected five to eight minutes after 
 ## Documentation coverage
 
 The public FAQ now includes 30 sourced answer entries from the public CurveYield docs index, alongside the six original FAQ patterns. Each entry links to its official page, and 600 alternate input phrasings are tested offline across these entries. This means 600 checked expressions of 30 subjects, not 600 distinct answers. The matcher abstains on ambiguous subjects and requests for current figures, unsupported predictions, or credentials. More detailed and evolving topics should be sourced from current reviewed public pages rather than older or hidden notes.
+
+### Consent-only CAPTCHA candidate
+
+An isolated candidate now exercises the sequence with simulated Telegram receipts: direct join, confirmed finite restriction, private photo, correlated answer, exact-message cleanup, confirmed access restoration, and welcome reservation. It has a JS-only PNG renderer and a deliberate canary allowlist (one to five consenting numeric Telegram user IDs). All non-allowlisted accounts remain untouched. This is not imported or enabled in the production Worker. Before a live canary, connect its webhook route and scheduler without changing the engagement behavior, confirm the bot receives explicit chat_member updates, and obtain a non-admin test participant's consent. For ambiguous or failed restrictions, do not kick or ban; finite access restrictions expire. Broader moderation remains a distinct release.
