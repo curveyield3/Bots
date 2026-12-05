@@ -230,7 +230,7 @@ export async function webhook(r,e,ctx){
             }
             if(refresh==='verify'){
               const result=await verifyRefresh(e,refreshRelease);
-              await reply(e,m,'Refresh generation: '+result.count+'/'+result.total+' source-version checked, '+result.searchMatches+' known BoostHub results. '+(result.ready?'Ready for acceptance checks.':'Not ready.'));
+              await reply(e,m,'Refresh generation: '+result.count+'/'+result.total+' source-version checked, '+result.searchMatches+' known BoostHub results, '+String(result.failedReads??0)+' read errors. '+(result.ready?'Ready for acceptance checks.':'Not ready.'));
             }else{
               const result=await writeRefreshBatch(e,refreshRelease,Number(refresh));
               await reply(e,m,'Knowledge refresh batch '+result.number+'/'+result.total+' queued: '+result.count+' current source chunks.');

@@ -19,16 +19,22 @@ export async function writeRefreshBatch(env,release,number){
 export async function verifyRefresh(env,release){
  if(!trainKey.test(release?.generation||''))throw Error('invalid_release');
  const rows=release.batches.flat();
- const batches=[];for(let i=0;i<rows.length;i+=50)batches.push(rows.slice(i,i+50));
- const chunks=await Promise.all(batches.map(async expected=>{
-  const z=await env.VECTORIZE.getByIds(expected.map(x=>x.id));
-  const got=new Map((Array.isArray(z)?z:z?.vectors||[]).map(x=>[x.id,x]));
-  return expected.filter(x=>{const y=got.get(x.id);return y?.namespace===release.generation&&y.metadata?.version===x.metadata.version&&y.metadata?.sourceId===x.metadata.sourceId;}).length;
+ const groups=[];
+ for(let n=0;n<rows.length;n+=16)groups.push(rows.slice(n,n+16));
+ let cursor=0,count=0,failedReads=0;
+ await Promise.all(Array.from({length:3},async()=>{
+   while(cursor<groups.length){
+     const expected=groups[cursor++];
+     try{
+       const z=await env.VECTORIZE.getByIds(expected.map(x=>x.id));
+       const got=new Map((Array.isArray(z)?z:z?.vectors||[]).map(x=>[x.id,x]));
+       count+=expected.filter(x=>{const y=got.get(x.id);return y&&(!y.namespace||y.namespace===release.generation)&&y.metadata?.generation===release.generation&&y.metadata?.version===x.metadata.version&&y.metadata?.sourceId===x.metadata.sourceId;}).length;
+     }catch{failedReads++;}
+   }
  }));
- const count=chunks.reduce((n,x)=>n+x,0);
- if(count!==rows.length)return {count,total:rows.length,searchMatches:0,ready:false};
+ if(count!==rows.length||failedReads)return {count,total:rows.length,searchMatches:0,failedReads,ready:false};
  const q=await embedText(env.AI,'How does BoostHub increase yield on supported lockers?');
  const z=await env.VECTORIZE.query(q,{namespace:release.generation,topK:8,returnMetadata:'all'});
  const matched=(z?.matches||[]).filter(x=>x.metadata?.sourceId==='docs:boosthub/five-ways-boosthub-increases-yield'&&x.metadata?.generation===release.generation).length;
- return {count,total:rows.length,searchMatches:matched,ready:matched>0};
+ return {count,total:rows.length,searchMatches:matched,failedReads,ready:matched>0};
 }
