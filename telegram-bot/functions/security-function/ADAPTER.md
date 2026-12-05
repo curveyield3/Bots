@@ -17,3 +17,9 @@ The end-to-end replay feeds synthetic text and evidence into the SQLite proposal
 Offline verification: `node --test guard.test.mjs guard-replay.test.mjs`. This runs the policy, ingress, cleanup, end-to-end flow, member-action fixtures and synthetic moderation replays.
 
 See [UPSTREAM.md](UPSTREAM.md) for Marie and JoinCaptchaBot attribution. API references: [Telegram](https://core.telegram.org/bots/api), [Cloudflare alarms](https://developers.cloudflare.com/durable-objects/api/alarms/).
+
+## Isolated image candidate
+
+The candidate reuses the existing challenge lifecycle with an in-memory PNG and keyed answer proof. The verifier binds the exact private reply, member, group and token, counts up to three distinct submissions, and clears the proof on every terminal path. The test uses a synthetic renderer response. The Python adapter is not joined to the Worker; no moderation or join permissions changed. Before any rollout, verify the pinned renderer in an isolated runtime, connect it without logging or retaining answers, make state changes atomic across concurrent replies, and supply an administrator-assisted route for members who cannot use the image. There is no measured resistance to automated solvers.
+
+Offline suite including the image candidate: `node --test guard.test.mjs guard-image.test.mjs`.
