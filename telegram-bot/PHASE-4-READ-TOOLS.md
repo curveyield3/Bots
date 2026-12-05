@@ -8,3 +8,5 @@ Stage 4.6 foundation: checked one successful and one failed real public Fraxtal 
 Receipt inclusion additionally requires the transaction and receipt to agree on the transaction index and the canonical block to contain that exact hash at that index. The stronger check passed on the public Fraxtal success case at block 44,013,954 and in offline tests for a missing hash, wrong index, mismatched receipt and a failed status. An absent or oversized block response remains unverified, not success or failure.
 
 The live Telegram bot now accepts `/tx fraxtal <public transaction hash>` in direct messages only. The known transaction at block 44,013,954 returned a succeeded receipt and the matching Fraxscan URL in Telegram. The tool never guesses a failure cause, executes transactions, reads wallets, or sends raw calldata. This is a receipt checker, not a complete diagnosis of the surrounding balances or allowances.
+
+A second production Telegram check returned failure at block 44,813,883 and the exact matching Fraxscan URL, without giving an unverified cause. The live public documentation answer path was checked separately.

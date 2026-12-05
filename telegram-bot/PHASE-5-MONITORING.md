@@ -9,3 +9,5 @@ Cloudflare recorded the first real `curveyield_monitor_heartbeat` at 04:50:00 UT
 ## Stage 5.2 first check: public CurveYield homepage
 
 The scheduled alarm checks `https://curveyield.com/` only. It requires HTTP 200 and the expected homepage title in the first 8 KiB, times out after four seconds, and does not follow redirects. Two consecutive checks are needed to establish or change health; retries in the same slot do not count twice. Logs contain the timestamp, coarse result, and transition only. No Telegram alerts are sent. The checker passed local tests and a real fetch inside Workerd; the scheduled production sample is the next verification.
+
+Production acceptance: on December 5, 2026, the 05:00 UTC check passed and remained `unknown` after one sample. The 05:10 UTC check passed and recorded `state: healthy` and `transition: healthy` in the Worker logs. The probe remains log-only.
