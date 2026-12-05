@@ -159,3 +159,33 @@ test('upheld mute count is checked again immediately before escalation',async()=
     assert.equal(n,3);
   }finally{sc.db.close();}
 });
+
+test('a flood burst deletes each still-current post and mutes only once',async()=>{
+  const sc=scenario();
+  try{
+    const burst=[];
+    for(let i=0;i<6;i++)burst.push(await sc.propose('neutral',{message:200+i,id:300+i}));
+    const result=await sc.run(burst[5]);
+    assert.deepEqual(result.filter(x=>x.action==='delete').map(x=>x.message).sort(),['200','201','202','203','204','205']);
+    assert.equal(result.filter(x=>x.action==='mute').length,1);
+    for(const item of result.filter(x=>x.action==='delete'))assert.equal(item.revision,burst.find(e=>e.message===item.message).revision);
+    assert.deepEqual(await sc.run(burst[5]),[]);
+  }finally{sc.db.close();}
+});
+test('a flood deletion skips edited posts, including a post edited while actions run',async()=>{
+  const sc=scenario();
+  try{
+    const burst=[];
+    for(let i=0;i<6;i++)burst.push(await sc.propose('neutral',{message:200+i,id:300+i}));
+    await sc.propose(null,{message:201,id:308,edit:true,when:now});
+    sc.mocks.apply=async work=>{
+      sc.calls.push(work);
+      if(work.message==='200')
+        await sc.propose('neutral',{message:202,id:309,edit:true,when:now});
+      return {id:work.id,status:'applied'};
+    };
+    const result=await sc.run(burst[5]);
+    assert.deepEqual(result.filter(x=>x.action==='delete').map(x=>x.message).sort(),['200','203','204','205']);
+    assert.equal(result.filter(x=>x.action==='mute').length,1);
+  }finally{sc.db.close();}
+});

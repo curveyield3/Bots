@@ -32,6 +32,7 @@ export class GuardStore {
     this.sql.exec('CREATE TABLE IF NOT EXISTS moderation_flood (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, snapshot TEXT NOT NULL)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS guard_flood_age ON moderation_flood(expires)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS moderation_head (id TEXT PRIMARY KEY, occurred INTEGER NOT NULL, edited INTEGER NOT NULL, update_id INTEGER NOT NULL, expires INTEGER NOT NULL)');
+    extend('moderation_head',[['revision','TEXT'],['fingerprint','TEXT']]);
     this.sql.exec('CREATE INDEX IF NOT EXISTS guard_head_age ON moderation_head(expires)');
   }
   #add(id,due,payload) {
@@ -64,20 +65,27 @@ export class GuardStore {
       const incident=[event.group,event.user,event.message].join(':');
       const id=[incident,event.revision].join(':');
       const ordinal=Number(event.id), edited=Number(event.edited);
-      const head=this.sql.exec('SELECT occurred,edited,update_id FROM moderation_head WHERE id=? AND expires>?',
+      const head=this.sql.exec('SELECT occurred,edited,update_id,revision FROM moderation_head WHERE id=? AND expires>?',
         incident,now).toArray()[0];
       if(head&&(head.edited>edited||head.occurred>event.occurredAt||
         (head.occurred===event.occurredAt&&head.edited===edited&&head.update_id>=ordinal)))return null;
       if(this.sql.exec('SELECT id FROM moderation_observation WHERE id=?',id).toArray().length)return null;
-      this.sql.exec('INSERT OR REPLACE INTO moderation_head VALUES (?,?,?,?,?)',
-        incident,event.occurredAt,edited,ordinal,now+KEEP);
+      this.sql.exec('INSERT OR REPLACE INTO moderation_head (id,occurred,edited,update_id,expires,revision,fingerprint) VALUES (?,?,?,?,?,?,?)',
+        incident,event.occurredAt,edited,ordinal,now+KEEP,event.revision,event.fingerprint);
       const key=[event.group,event.user,event.fingerprint].join(':');
       const row=this.sql.exec('SELECT snapshot FROM moderation_flood WHERE id=? AND expires>?',key,now).toArray()[0];
       const verdict=evaluateModeration(event,evidence,row?JSON.parse(row.snapshot):null,now);
       if(verdict.flood)this.sql.exec('INSERT OR REPLACE INTO moderation_flood VALUES (?,?,?)',
         key,Math.max(now,event.occurredAt)+15,JSON.stringify(verdict.flood));
       const {actions,reason,muteSeconds,messages}=verdict;
-      const plan={incident,actions,reason,muteSeconds,messages,
+      const floodTargets=reason==='repeat-flood'&&Array.isArray(messages)?messages.flatMap(message=>{
+        const peer=this.sql.exec('SELECT occurred,edited,update_id,revision,fingerprint FROM moderation_head WHERE id=? AND expires>?',
+          [event.group,event.user,message].join(':'),now).toArray()[0];
+        if(!peer||peer.edited!==0||!peer.revision||peer.fingerprint!==event.fingerprint||
+           peer.occurred<=event.occurredAt-15||peer.occurred>event.occurredAt)return [];
+        return [{message,revision:peer.revision,ordinal:peer.update_id}];
+      }):undefined;
+      const plan={incident,actions,reason,muteSeconds,messages,floodTargets,
         mode:'fixture-proposal-only'};
       this.sql.exec('INSERT INTO moderation_observation VALUES (?,?,?)',id,now+KEEP,JSON.stringify(plan));
       return plan;
@@ -90,10 +98,17 @@ export class GuardStore {
     const head=this.sql.exec('SELECT occurred,edited,update_id FROM moderation_head WHERE id=? AND expires>?',
       incident,now).toArray()[0];
     if(!head||head.occurred!==event.occurredAt||head.edited!==Number(event.edited)||
-       head.update_id!==Number(event.id))return null;
+       head.update_id!==Number(event.id)||(head.revision&&head.revision!==event.revision))return null;
     const row=this.sql.exec('SELECT plan FROM moderation_observation WHERE id=? AND expires>?',
       [incident,event.revision].join(':'),now).toArray()[0];
     return row?JSON.parse(row.plan):null;
+  }
+  isCurrentFloodTarget(event,target,now) {
+    if(!target||!/^[1-9]\d{0,15}$/.test(target.message??''))return false;
+    const row=this.sql.exec('SELECT occurred,edited,update_id,revision,fingerprint FROM moderation_head WHERE id=? AND expires>?',
+      [event.group,event.user,target.message].join(':'),now).toArray()[0];
+    return !!row&&row.edited===0&&row.update_id===target.ordinal&&row.revision===target.revision&&
+      row.fingerprint===event.fingerprint&&row.occurred>event.occurredAt-15&&row.occurred<=event.occurredAt;
   }
   memberChallenge(group,user) {
     const row=this.sql.exec('SELECT payload FROM challenge WHERE group_id=? AND user_id=? ORDER BY joined DESC,rowid DESC LIMIT 1',
