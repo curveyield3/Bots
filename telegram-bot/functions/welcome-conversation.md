@@ -5,7 +5,7 @@ YABADABO helps a newly verified member start a conversation in the CurveYield DA
 ## When it posts
 
 - Welcome only the member who passed the current CAPTCHA and whose group access was confirmed. Never welcome members who are pending, failed, expired, or left. A replay or restart must not send a second welcome.
-- Draw a question at random from **36 distinct prompts**, each with six spintax renderings, for **216 unique exact questions**. Prompts cover what brought the member to CurveYield, their favorite yield strategies, DeFi experience, vaults, lending, and related topics.
+- Draw a question at random from **36 distinct prompts**, each with six spintax renderings, for **216 unique exact questions**. Every opener should be easy to answer on a member’s first day. Ask what brought them here, what they’re curious about, how they like to learn, or what would help them feel at home. Skip questions that presume any knowledge of yields, vaults, lending, or other technical topics. A member can introduce a technical topic later if they want to.
 - Never select an exact question used in the **previous 100 welcome attempts**, even when the message was later deleted. Keep that history across restarts. Reserve the question before sending so an ambiguous send also counts. Space out underlying question topics across the previous eight welcomes.
 
 ## What counts as an answer
