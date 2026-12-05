@@ -54,7 +54,7 @@ export class YabadabaObserver extends Observer {
     }
     return super.fetch(request);
   }
-  alarm(){return this.rollout.alarm();}
+  async alarm(){await this.rollout.alarm();await this.faq.alarm();}
 }
 export default {async fetch(request,env,ctx){
   const url=new URL(request.url);

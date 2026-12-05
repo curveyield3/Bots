@@ -29,17 +29,65 @@ export function communityQuestion(update,{group,bot,now}){
   const matched=answers.findIndex(([q])=>q.test(text));
   if(matched<0)return null;
   return {message:m.message_id,actor:m.from.id,topic:positive(m.message_thread_id)?m.message_thread_id:0,
-    answer:matched,copy:answers[matched][1]};
+    answer:matched,copy:answers[matched][1],direct:/@yabadabobot\b/iu.test(text)||String(m.reply_to_message?.from?.id)===bot};
 }
 export class CommunityFAQ {
-  constructor(storage,{group,bot,clock,call,allowed}){
-    Object.assign(this,{storage,sql:storage.sql,group,bot,clock,call,allowed});
+  constructor(storage,{group,bot,clock,call,allowed,delay=()=>300+Math.floor(Math.random()*181),schedule=true}){
+    Object.assign(this,{storage,sql:storage.sql,group,bot,clock,call,allowed,delay,schedule});
     this.sql.exec('CREATE TABLE IF NOT EXISTS community_faq (message INTEGER PRIMARY KEY, actor INTEGER NOT NULL, answer INTEGER NOT NULL, at INTEGER NOT NULL, status TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS community_faq_queue (message INTEGER PRIMARY KEY, actor INTEGER NOT NULL, answer INTEGER NOT NULL, topic INTEGER NOT NULL, due INTEGER NOT NULL, state TEXT NOT NULL)');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS community_faq_due ON community_faq_queue(state,due)');
   }
   async observe(update){
-    const now=this.clock(), q=communityQuestion(update,{group:this.group,bot:this.bot,now});
-    if(!q||!await this.allowed())return false;
+    const now=this.clock(), m=update?.message;
+    if(this.schedule&&this.#cancelAnswered(m,now))return false;
+    const q=communityQuestion(update,{group:this.group,bot:this.bot,now});
+    if(!q)return false;
+    if(this.schedule&&!q.direct){
+      const pending=this.storage.transactionSync(()=>{
+        this.sql.exec('DELETE FROM community_faq_queue WHERE due<=?',now-86400);
+        if(this.sql.exec("SELECT count(*) AS n FROM community_faq_queue WHERE state='pending'").toArray()[0].n>=24)return false;
+        return this.sql.exec("INSERT OR IGNORE INTO community_faq_queue VALUES (?,?,?,?,?,'pending')",q.message,q.actor,q.answer,q.topic,now+Math.min(480,Math.max(300,this.delay()))).rowsWritten===1;
+      });
+      if(pending)await this.arm();
+      return false;
+    }
+    return this.#send(q,now);
+  }
+  #cancelAnswered(m,now){
+    const human=m?.from?.is_bot===false&&positive(m.from.id)&&String(m.chat?.id)===this.group&&
+      m.chat?.type==='supergroup'&&positive(m.date)&&m.date>now-120&&m.date<=now+10&&!m.sender_chat&&
+      !m.forward_origin&&!m.is_automatic_forward;
+    const reply=m?.reply_to_message, t=typeof m?.text==='string'?m.text.trim():'';
+    if(!human||!positive(reply?.message_id)||t.length<12||t.length>3000||
+      !/\p{L}/u.test(t)||/^(?:[>/"“‘?]|(?:what|where|how|why|who|when|does|did|is|are|anyone|idk|not sure|i don.t know)\b)/iu.test(t)||
+      /[?]$/u.test(t))return false;
+    return this.sql.exec("UPDATE community_faq_queue SET state='answered' WHERE message=? AND actor<>? AND actor=? AND topic=? AND state='pending'",
+      reply.message_id,m.from.id,reply.from?.id??0,m.message_thread_id??0).rowsWritten===1;
+  }
+  async arm(){
+    if(!this.schedule)return;
+    const row=this.sql.exec("SELECT min(due) AS due FROM community_faq_queue WHERE state='pending'").toArray()[0];
+    if(Number.isSafeInteger(row?.due))await this.storage.setAlarm(Math.max(this.clock()*1000+100,row.due*1000));
+  }
+  async alarm(){
+    const now=this.clock();
+    const items=this.sql.exec("SELECT * FROM community_faq_queue WHERE state='pending' AND due<=? ORDER BY due,message LIMIT 24",now).toArray();
+    for(const row of items){
+      if(row.due<now-120){
+        this.sql.exec("UPDATE community_faq_queue SET state='expired' WHERE message=? AND state='pending'",row.message);continue;
+      }
+      await this.#send({...row,copy:answers[row.answer]?.[1]},now,{queued:true});
+    }
+    await this.arm();
+  }
+  async #send(q,now,{queued=false}={}){
+    if(!q.copy||!await this.allowed()){
+      if(queued)this.sql.exec("UPDATE community_faq_queue SET state='skipped' WHERE message=? AND state='pending'",q.message);
+      return false;
+    }
     const reserved=this.storage.transactionSync(()=>{
+      if(queued&&!this.sql.exec("UPDATE community_faq_queue SET state='consumed' WHERE message=? AND state='pending'",q.message).rowsWritten)return false;
       this.sql.exec('DELETE FROM community_faq WHERE at<=?',now-86400);
       const [s]=this.sql.exec('SELECT count(*) AS total, max(at) AS latest, max(CASE WHEN actor=? THEN at END) AS actor_latest, max(CASE WHEN answer=? THEN at END) AS answer_latest FROM community_faq WHERE at>?',q.actor,q.answer,now-3600).toArray();
       if(s.total>=5||s.latest>now-90||s.actor_latest>now-600||s.answer_latest>now-1800)return false;

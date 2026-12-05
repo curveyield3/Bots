@@ -5,14 +5,14 @@ import {DatabaseSync} from 'node:sqlite';
 import {storage} from './guard-adapter.test.mjs';
 import {CommunityFAQ,communityQuestion} from './guard-community.mjs';
 const group='-1003369828096',bot='9246346321';
-function f(){
+function f({schedule=false}={}){
   let now=4_000_000,ready=true,result='ok';
-  const db=new DatabaseSync(':memory:'),disk=storage(db),calls=[];
-  const open=()=>new CommunityFAQ(disk,{group,bot,clock:()=>now,allowed:async()=>ready,
+  const db=new DatabaseSync(':memory:'),disk=storage(db),calls=[],alarms=[]; disk.setAlarm=async at=>alarms.push(at);
+  const open=()=>new CommunityFAQ(disk,{group,bot,clock:()=>now,allowed:async()=>ready,schedule,delay:()=>360,
     call:async(method,body)=>{calls.push({method,body});return {kind:result,value:{chat:{id:Number(group)},from:{id:Number(bot)},message_id:1300+calls.length}};}});
   const msg=(text='What are Omni Vaults?',id=1,user=20,extra={})=>({update_id:id,message:{message_id:id,from:{id:user,is_bot:false},
     chat:{id:Number(group),type:'supergroup'},date:now,text,...extra}});
-  return {db,open,calls,msg,now:()=>now,advance:(s)=>{now+=s},setReady:v=>{ready=v},setResult:v=>{result=v}};
+  return {db,open,calls,alarms,msg,now:()=>now,advance:(s)=>{now+=s},setReady:v=>{ready=v},setResult:v=>{result=v}};
 }
 test('responds to supported untagged DAO questions, preserves the exact topic and reply',async()=>{
   const k=f();try{
@@ -58,5 +58,33 @@ test('enforces group, member, and answer cooldowns',async()=>{
     assert.equal(await q.observe(k.msg('What is BoostHub?',5,21)),true);
     k.advance(1800);
     assert.equal(await q.observe(k.msg('What are Omni Vaults?',6,22)),true);
+  }finally{k.db.close()}
+});
+test('untagged question waits across restart and answers only after deadline',async()=>{
+  const k=f({schedule:true});try{
+    assert.equal(await k.open().observe(k.msg()),false);
+    assert.deepEqual(k.alarms,[(k.now()+360)*1000]);
+    k.advance(359); await k.open().alarm(); assert.equal(k.calls.length,0);
+    k.advance(1); await k.open().alarm(); assert.equal(k.calls.length,1);
+    await k.open().alarm(); assert.equal(k.calls.length,1);
+  }finally{k.db.close()}
+});
+test('a different human can answer in the same thread and cancel the scheduled bot response',async()=>{
+  const k=f({schedule:true});try{
+    const q=k.msg('What are Omni Vaults?',1,20,{message_thread_id:15});
+    await k.open().observe(q);
+    const reply_to_message={message_id:1,from:{id:20}};
+    await k.open().observe(k.msg('It lets people build a vault without code.',2,20,{message_thread_id:15,reply_to_message}));
+    await k.open().observe(k.msg('It lets people build a vault without code.',3,21,{message_thread_id:16,reply_to_message}));
+    await k.open().observe(k.msg('It lets people build a vault without code.',4,21,{message_thread_id:15,reply_to_message}));
+    k.advance(360); await k.open().alarm(); assert.equal(k.calls.length,0);
+  }finally{k.db.close()}
+});
+test('an explicit @mention skips the timer, but wrong scope and stale alarms do not send',async()=>{
+  const k=f({schedule:true});try{
+    assert.equal(await k.open().observe(k.msg('@YABADABOBOT What are Omni Vaults?')),true);
+    assert.equal(k.calls.length,1);assert.equal(k.alarms.length,0);
+    await k.open().observe(k.msg('What is BoostHub?',2,30));
+    k.advance(500);await k.open().alarm();assert.equal(k.calls.length,1);
   }finally{k.db.close()}
 });
