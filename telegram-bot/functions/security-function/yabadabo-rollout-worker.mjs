@@ -3,7 +3,9 @@
 import observer,{YabadabaObserver as Observer} from './yabadabo-live-worker.mjs';
 import {boundedJson,secretMatches} from './telegram-ingress.mjs';
 import {telegramClient} from './yabadabo-telegram-adapter.mjs';
-import {DAO,BOT,WEBHOOK,YabadaboRollout,scopedHumanUpdate} from './yabadabo-rollout.mjs';
+import {DAO,BOT,WEBHOOK,YabadaboRollout,scopedHumanUpdate,inspectTelegram} from './yabadabo-rollout.mjs';
+
+import {PublicIntro} from './guard-public-intro.mjs';
 
 const now=()=>Math.floor(Date.now()/1000);
 const reply=(obj,status=200)=>Response.json(obj,{status,headers:{'Cache-Control':'no-store'}});
@@ -16,11 +18,17 @@ function policy(env){
 export class YabadabaObserver extends Observer {
   constructor(ctx,env){
     super(ctx,env);
+    const call=telegramClient(env.YABADABO_BOT_TOKEN);
+    this.intro=new PublicIntro(ctx.storage,{group:DAO,bot:BOT,clock:now,call,allowed:async()=>{
+      if(env.YABADABO_ROLLOUT_MODE!=='engage'||env.YABADABA_GROUP_ID!==DAO||this.connection().bot!==BOT||!call)return false;
+      const h=await inspectTelegram(call);
+      return h.identity&&h.admin&&h.webhook;
+    }});
     this.rollout=new YabadaboRollout(ctx.storage,{group:env.YABADABA_GROUP_ID,bot:BOT,
-      clock:now,secret:env.YABADABA_WEBHOOK_SECRET,call:telegramClient(env.YABADABO_BOT_TOKEN),
-      // Deliberate release lock. This candidate can collect delivery/permission evidence only.
+      clock:now,secret:env.YABADABA_WEBHOOK_SECRET,call,
+      // Deliberate release lock. The engagement mode is limited to the one intro thread.
       // A production CAPTCHA, access reconciler and operator rollback are still required.
-      mode:env.YABADABO_ROLLOUT_MODE==='pilot'?'pilot':'observe',policy:policy(env)});
+      mode:['pilot','engage'].includes(env.YABADABO_ROLLOUT_MODE)?'pilot':'observe',policy:policy(env)});
   }
   async fetch(request){
     const u=new URL(request.url);
@@ -28,12 +36,14 @@ export class YabadabaObserver extends Observer {
     if(u.pathname==='/rollout-status'&&request.method==='GET'){
       const connection=this.connection();
       if(connection.bot!==BOT)return reply({mode:'observe',registered:false},503);
-      return reply(await this.rollout.status());
+      return reply({...await this.rollout.status(),introduction:this.intro.status()});
     }
+    if(u.pathname==='/community-start'&&request.method==='POST')return reply(await this.intro.start());
     if(u.pathname==='/rollout-update'&&request.method==='POST'){
       if(this.connection().bot!==BOT)return reply({ok:false},503);
       const update=await boundedJson(request);
       await this.rollout.update(update);
+      if(this.env.YABADABO_ROLLOUT_MODE==='engage'&&this.intro.status().length)await this.intro.observe(update);
       return new Response(null,{status:204});
     }
     return super.fetch(request);
@@ -49,7 +59,12 @@ export default {async fetch(request,env,ctx){
       return reply({ok:false},401);
     return stub.fetch('https://yabadabo.internal/rollout-status');
   }
-  if(request.method!=='POST'||request.url!==WEBHOOK||env.YABADABO_ROLLOUT_MODE!=='pilot')
+  if(url.pathname==='/community/start'&&request.method==='POST'){
+    if(env.YABADABO_ROLLOUT_MODE!=='engage'||!await secretMatches(request.headers.get('X-Community-Key'),env.YABADABO_START_KEY))
+      return reply({ok:false},401);
+    return stub.fetch('https://yabadabo.internal/community-start',{method:'POST'});
+  }
+  if(request.method!=='POST'||request.url!==WEBHOOK||!['pilot','engage'].includes(env.YABADABO_ROLLOUT_MODE))
     return observer.fetch(request,env);
   if(!await secretMatches(request.headers.get('X-Telegram-Bot-Api-Secret-Token'),env.YABADABA_WEBHOOK_SECRET))
     return reply({ok:false},401);

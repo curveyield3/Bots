@@ -13,3 +13,9 @@ This candidate wires the existing Observer, Guard, and welcome queue together wi
 The tested runtime binds a successful access receipt, persisted in the same transaction as welcome reservation, to the saved challenge. The scheduler wakes only for queued work and exact-message cleanup. Fixture transports in these tests are not Telegram's actual permission or compare-and-set model. A private test group and production CAPTCHA transport are still required; broad Chado-style engagement is separate from verified-member welcome conversations.
 
 Offline suite: `node --test guard.test.mjs guard-moderation-actions.test.mjs guard-welcome.test.mjs yabadaba-shadow.test.mjs yabadabo-telegram-adapter.test.mjs yabadabo-rollout.test.mjs yabadabo-rollout-worker.test.mjs` (145 passing at this checkpoint).
+
+## Public introduction
+
+The owner chose the public CurveYield DAO for the first introduction. The separate `engage` mode can post one clearly attributed introduction and reply only after a real person responds. It is not general ambient participation and does not arm CAPTCHA or sanctions. The first reply must directly answer the introduction; later relevant, nearby messages can continue the exchange without a tag. At most three contextual replies are sent, with no repeat guidance, synthetic participants, or replay after an unconfirmed send.
+
+Release steps: verify the dedicated bot token and DAO permissions, set the Worker to `engage` with an independent encrypted start key, confirm webhook status, then invoke the authenticated one-time start. Confirm the message ID and that Telegram received the post. Roll back by returning to observe mode. Remove the temporary start key after successful posting.
