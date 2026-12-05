@@ -5,7 +5,7 @@ function compact(now){
   for(const [k,t] of memory){if(t>now)break;memory.delete(k);}
   while(memory.size>=memoryLimit)memory.delete(memory.keys().next().value);
 }
-export async function reserveUpdate(botId,updateId,{cache=globalThis.caches?.default,now=Date.now(),origin='https://test.invalid'}={}){
+export async function reserveUpdate(botId,updateId,{cache=Reflect.get(globalThis, 'caches')?.default,now=Date.now(),origin='https://test.invalid'}={}){
   const k=String(botId)+':'+String(updateId);
   if((memory.get(k)||0)>now)return false;
   compact(now);memory.delete(k);memory.set(k,now+ttl*1000);

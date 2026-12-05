@@ -11,7 +11,9 @@ export function recentChatObjectName(message) {
 
 // Identities are derived only from Telegram's authenticated updates. The
 // caller must separately authorize the private candidate or specific preview group.
-export async function durableMemoryScope(message, { privateUserId, privateGroupId, secret } = {}) {
+export async function durableMemoryScope(message, options) {
+  if (!options) return null;
+  const { privateUserId, privateGroupId, secret } = options;
   const name = recentChatObjectName(message);
   if (!name || typeof secret !== 'string' || !/^[0-9a-f]{64}$/i.test(secret)) return null;
   const id = message.chat.id;

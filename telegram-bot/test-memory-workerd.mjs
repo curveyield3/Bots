@@ -1,0 +1,84 @@
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const fixture = `
+import { TelegramChatState } from "./chat-state.js";
+import { durableMemoryScope, recentChatObjectName } from "./memory-scope.js";
+import { compileRollingSummary, saveRollingSummary, readRollingTopics, resolveTopicReference, purgeExpiredSummary } from "./rolling-summary.js";
+import { simulatePrivateRollingSummary } from './rolling-summary-canary.js';
+export { TelegramChatState };
+export default { async fetch(request, env) {
+  const { task, id, now } = await request.json();
+  const message = {chat:{id,type:id>0?'private':'group'},from:{id:11}};
+  const scope = await durableMemoryScope(message,{privateGroupId:-11,privateUserId:11,secret:'23'.repeat(32)});
+  const chat = env.TELEGRAM_CHAT_STATE.getByName(recentChatObjectName(message));
+  if (task==='canary') {
+    const answer=await simulatePrivateRollingSummary({...env,TEST_GROUP_ID:'-11',TELEGRAM_WEBHOOK_SECRET:'a1'.repeat(32)},message,
+      async question=>({answer:question,sourceCount:1}),now);
+    return Response.json(answer);
+  }
+  if (task==='seed') {
+    for(const question of ['What is BoostHub?','Does BoostHub have lockers?','Third question','Fourth question'])
+      await chat.addTurn(question,'Public docs and a synthetic private marker');
+  }
+  if (task==='roll') {
+    const summary=compileRollingSummary(await chat.recent(),now);
+    if (!summary) return Response.json({saved:false});
+    return Response.json({saved:await saveRollingSummary(env.BOT_MEMORY_DB,scope,summary,now),expires:summary.expires});
+  }
+  if (task==='purge') await purgeExpiredSummary(env.BOT_MEMORY_DB,scope,now);
+  const tags=await readRollingTopics(env.BOT_MEMORY_DB,scope,now);
+  return Response.json({topics:tags,question:resolveTopicReference('What about its lockers?',tags),recentCount:(await chat.recent()).length});
+}};
+`;
+const module = (name,contents)=>({type:'ESModule',path:resolve('src',name),contents});
+const mf = new Miniflare(convertV4MiniflareOptions({
+  workers:[{
+    name:'private-memory-fixture',
+    modulesRoot:resolve('src'),
+    modules:[
+      module('memory-test-fixture.js',fixture),
+      ...['chat-state.js','recent-window.js','memory-scope.js','rolling-summary.js','rolling-summary-canary.js'].map(name=>module(name,readFileSync(resolve('src',name),'utf8')))
+    ],
+    compatibilityDate:'2026-12-01',
+    d1Databases:{BOT_MEMORY_DB:'00000000-64c0-4829-a448-59d1f083118a'},
+    durableObjects:{TELEGRAM_CHAT_STATE:{className:'TelegramChatState',useSQLite:true}},
+  }],
+}));
+try {
+  const db=await mf.getD1Database('BOT_MEMORY_DB');
+  // Take exact migration statements from SQLite's schema catalog, preserving
+  // multiline trigger bodies (D1 exec splits input by newline).
+  const {DatabaseSync}=await import('node:sqlite');
+  const sqlite=new DatabaseSync(':memory:');
+  sqlite.exec(readFileSync('migrations/0001_private_memory.sql','utf8'));
+  const schema=sqlite.prepare("SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY rowid").all();
+  await db.batch([...schema.map(({sql})=>db.prepare(sql)),db.prepare('INSERT INTO memory_schema VALUES(1,0)')]);
+  const dispatch=async (task,id,now=Date.now())=>{
+    const response=await mf.dispatchFetch('http://localhost/memory-fixture',{method:'POST',body:JSON.stringify({task,id,now})});
+    assert.equal(response.status,200);
+    return response.json();
+  };
+  assert.equal((await dispatch('canary',-11)).answer,'BoostHub: What about its boosted rewards?');
+  assert.deepEqual(await dispatch('canary',-12),null);
+  assert.deepEqual(await dispatch('canary',11),null);
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM chat_scopes').first()).n,0);
+  await dispatch('seed',-11);
+  const result=await dispatch('roll',-11);
+  assert.equal(result.saved,true);
+  assert.equal((await dispatch('read',-11)).question,'BoostHub: What about its lockers?');
+  assert.equal((await dispatch('read',-11)).recentCount,8);
+  assert.deepEqual((await dispatch('read',-12)).topics,[]);
+  assert.equal((await dispatch('read',-12)).recentCount,0);
+  assert.deepEqual((await dispatch('read',11)).topics,[]);
+  assert.equal((await dispatch('read',11)).recentCount,0);
+  assert.deepEqual((await dispatch('read',-11,result.expires)).topics,[]);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM chat_summaries WHERE summary LIKE '%synthetic%'").first()).n,0);
+  await dispatch('purge',-11,result.expires);
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM chat_summaries').first()).n,0);
+  console.log('Workerd D1 + SQLite DO: prompt grounding, chat isolation, transcript exclusion, and purge verified');
+} finally { await mf.dispose(); }
+
+

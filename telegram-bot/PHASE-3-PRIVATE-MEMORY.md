@@ -8,3 +8,5 @@ Phase 3.1 adds the database schema and a production-only binding. It does not en
 - No raw messages or Telegram identifiers are columns in this database. Deleting a scope cascades to its records. Summaries and curated group entries have a seven-day maximum; explicitly saved DM preferences have a 30-day maximum. The bounds are enforced by the database; automatic purge and the user deletion command are later gates, not yet live.
 - The production binding is not reused for preview. No public group access or live APY integration was enabled.
 - Verify locally with `node test-memory-scope.mjs`, `node test-memory-schema.mjs`, and the full `npm test` suite.
+
+Stage 3.2 prototype: tested bounded topic-only summaries in a local Workers runtime using real D1 and a SQLite Durable Object. A synthetic acceptance command is restricted to the explicitly configured two-member private test group, and its isolated database row is deleted after the test. It never writes users' chat text. Regular messages are not persisted in D1.

@@ -1,3 +1,4 @@
+import {simulatePrivateRollingSummary} from './rolling-summary-canary.js';
 import {reply,showTyping} from './telegram.js';
 import {selectMessage} from './select.js';
 import {commandReply} from './commands.js';
@@ -220,13 +221,23 @@ export async function webhook(r,e,ctx){
         })());
         return json({ok:true});
       }
-      const refresh=mode.kind==='command'&&m.text.trim().match(/^\/status@[A-Za-z0-9_]+\s+qa-refresh-(\d{1,2}|verify)$/i)?.[1]?.toLowerCase();
+      const refresh=mode.kind==='command'&&m.text.trim().match(/^\/status@[A-Za-z0-9_]+\s+qa-refresh-(\d{1,2}|verify|part[1-4])$/i)?.[1]?.toLowerCase();
       if(refresh){
         ctx.waitUntil((async()=>{
           try{
             if(!await confirmedPrivatePair(e,m)){log('knowledge_admin_rejected',403);return;}
             if(typeof e.USER_RATE_LIMITER?.limit!=='function'||!(await e.USER_RATE_LIMITER.limit({key:'knowledge-refresh:'+String(m.chat.id)}))?.success){
               await reply(e,m,'The private refresh is rate-limited; retry in one minute.');return;
+            }
+            if(refresh.startsWith('part')){
+              const part=Number(refresh.slice(-1));
+              const selected=refreshRelease.batches.slice((part-1)*4,part*4);
+              const pieces=await Promise.all(selected.map(async (rows,idx)=>{
+                try{const stored=await e.VECTORIZE.getByIds(rows.map(r=>r.id)); return String((part-1)*4+idx+1)+':'+String((Array.isArray(stored)?stored:stored?.vectors||[]).length)+'/'+rows.length;}
+                catch{return String((part-1)*4+idx+1)+':error';}
+              }));
+              await reply(e,m,'Refresh part '+part+' — '+pieces.join(', '));
+              return;
             }
             if(refresh==='verify'){
               const result=await verifyRefresh(e,refreshRelease);
@@ -236,6 +247,18 @@ export async function webhook(r,e,ctx){
               await reply(e,m,'Knowledge refresh batch '+result.number+'/'+result.total+' queued: '+result.count+' current source chunks.');
             }
           }catch{log('private_knowledge_refresh_failed',502);await reply(e,m,'The private knowledge refresh request did not complete.');}
+        })());
+        return json({ok:true});
+      }
+      const memoryProbe=mode.kind==='command'&&/^\/status@[A-Za-z0-9_]+\s+qa-rolling-summary$/i.test(normalized);
+      if(memoryProbe){
+        ctx.waitUntil((async()=>{
+          try{
+            if(!await confirmedPrivatePair(e,m)){log('memory_probe_rejected',403);return;}
+            const limits=await grant();if(!limits)return;
+            const result=await simulatePrivateRollingSummary(e,m,q=>answerKnowledge(e,q,limits.output));
+            await reply(e,m,result?'Private summary test: '+result.answer:'Private summary test did not find a verified answer.');
+          }catch{log('memory_probe_failed',502);await reply(e,m,'Private summary test is temporarily unavailable.');}
         })());
         return json({ok:true});
       }
