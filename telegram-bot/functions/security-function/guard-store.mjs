@@ -108,16 +108,32 @@ export class GuardStore {
       const out=assisted?assistedTransition(previous,event,receiptAuthority):transition(previous,event);
       if(out.state===previous&&out.jobs.length===0)return 'ignored';
       this.sql.exec('INSERT INTO receipt VALUES (?,?)',receipt,event.now+2*MAX_AGE);
-      if(out.state.status!=='pending'&&out.state!==previous){
-        delete out.state.puzzle;
-        delete out.state.image;
-        delete out.state.helpRequestedAt;
-      }
-      this.sql.exec('UPDATE challenge SET payload=? WHERE token=?',JSON.stringify(out.state),event.token);
-      for(const job of out.jobs)this.#add('action:'+job.id,event.now,{type:'telegram-action',job});
-      if(out.state.status!=='pending')this.done('expire:'+event.token);
-      return out.state.status;
+      return this.#commitChallenge(previous,out,event.now);
     });
+  }
+  // Only the offline adapter calls this with state produced by the image verifier.
+  commitImageFixture(previous,out,now) {
+    if(!previous?.token||!out?.state||!Array.isArray(out.jobs)||!Number.isSafeInteger(now)||
+       previous.status!=='pending'||now<previous.startedAt||now>=previous.expiresAt||
+       ['token','group','user','joinId','startedAt','expiresAt'].some(k=>previous[k]!==out.state[k]))
+      return 'ignored';
+    return this.storage.transactionSync(()=>{
+      const current=this.memberChallenge(previous.group,previous.user);
+      if(!current||JSON.stringify(current)!==JSON.stringify(previous))return 'conflict';
+      if(out.state===previous&&out.jobs.length===0)return 'ignored';
+      return this.#commitChallenge(previous,out,now);
+    });
+  }
+  #commitChallenge(previous,out,now) {
+    if(out.state.status!=='pending'&&out.state!==previous){
+      delete out.state.puzzle;
+      delete out.state.image;
+      delete out.state.helpRequestedAt;
+    }
+    this.sql.exec('UPDATE challenge SET payload=? WHERE token=?',JSON.stringify(out.state),previous.token);
+    for(const job of out.jobs)this.#add('action:'+job.id,now,{type:'telegram-action',job});
+    if(out.state.status!=='pending')this.done('expire:'+previous.token);
+    return out.state.status;
   }
   pending(now,limit=25) {
     const n=Number.isInteger(limit)?Math.min(100,Math.max(1,limit)):25;
