@@ -83,8 +83,8 @@ export async function webhook(r,e,ctx){
             await reply(e,m,'The bot has reached a usage limit. Please try again later.');return;
           }
           const result=await answerKnowledge(e,publicRequest.question,Math.min(280,runtimeLimits(e).output));
-          await reply(e,m,result.answer);
-          console.info(JSON.stringify({event:'public_knowledge_answer',sourceCount:result.sourceCount,modelCalled:result.modelCalled}));
+          const delivered=await reply(e,m,result.answer);
+          console.info(JSON.stringify({event:'public_knowledge_answer',sourceCount:result.sourceCount,modelCalled:result.modelCalled,delivered:delivered===true}));
         }catch{
           log('public_answer_unavailable',503);
           await reply(e,m,'Documentation answers are temporarily unavailable. Please try again later.');
