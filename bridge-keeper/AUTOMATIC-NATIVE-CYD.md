@@ -1,0 +1,5 @@
+# Automatic native CYD keeper release candidate
+
+The recurring processing core does not require an owner approval file for individual claims. It accepts an independently verified canonical native CYD exit only, verifies the original fee quote and exact transfers from the same finalized transaction, rechecks the Outbox proof and recipient, and requires enough reserved Arbitrum ETH. A persistent journal prevents replay and freezes after an uncertain submission. No Safe execution or changes to core bridge contracts.
+
+The original one-claim scripts remain unchanged and are not the production service. This branch does not enable a live worker or signer. To release, wire trusted finalized-source intake, quote persistence and authenticated fee traces, the configured CurveYield keeper fee receiver, a funded Arbitrum signer, and explicit operating limits into the existing service. Do not set bridge quote readiness until test evidence demonstrates settlement of a representative native CYD withdrawal and a successful Arbitrum-to-CurveYield delivery. Use synthetic offline tests here; no keys, operational payout details or signed transactions are checked in.
