@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {Tokenizer} from '@huggingface/tokenizers';
 const sha=(v)=>createHash('sha256').update(v).digest('hex');
 const modelRev='5e62ea33e012fda8c02802b906664c915ebd1bb1';
-const tokenizerRoot='https://huggingface.co/BAAI/bge-small-en-v1.5/resolve/'+modelRev;
+export const tokenizerRoot='https://huggingface.co/BAAI/bge-small-en-v1.5/resolve/'+modelRev;
 const capTokens=380,capText=1120;
 const pilot=process.argv[2]||'docs:boosthub/five-ways-boosthub-increases-yield';
 const registry=JSON.parse(await fs.readFile(new URL('./sources.json',import.meta.url),'utf8'));
@@ -17,7 +17,12 @@ async function website(url,kind){
  const t=await z.text();if(!t||t.length>1500000)throw Error('bad source size');
  return t;
 }
-const [tj,tc,markdown]=await Promise.all([website(tokenizerRoot+'/tokenizer.json','model'),website(tokenizerRoot+'/tokenizer_config.json','model'),website(wanted.location,'docs')]);
+const readOrFetch=async (file)=>{
+ const local=process.env.CY_TOKENIZER_CACHE;
+ if(local)try{return await fs.readFile(new URL(file,new URL(local)),'utf8');}catch{}
+ return website(tokenizerRoot+'/'+file,'model');
+};
+const [tj,tc,markdown]=await Promise.all([readOrFetch('tokenizer.json'),readOrFetch('tokenizer_config.json'),website(wanted.location,'docs')]);
 if(wanted.version!=='sha256:'+sha(markdown))throw Error('source changed; refresh and review registry before ingestion');
 const tokenizer=new Tokenizer(JSON.parse(tj),JSON.parse(tc));
 const words=s=>tokenizer.encode(s,{add_special_tokens:true}).ids.length;
@@ -43,5 +48,5 @@ function addParagraph(){add(paragraph);paragraph='';}
 for(const line of paragraphs){const h=line.match(/^#{1,6}\s+(.+?)\s*#*$/);if(h){addParagraph();flush();heading=h[1].slice(0,170);continue;}if(!line.trim()){addParagraph();continue;}paragraph+=(paragraph?'\n':'')+line.trim();}
 addParagraph();flush();
 if(!output.length)throw Error('no safe source chunks');
-await fs.writeFile('knowledge/pilot-chunks.json',JSON.stringify(output,null,2)+'\n');
+await fs.writeFile(process.argv[3]||'knowledge/pilot-chunks.json',JSON.stringify(output,null,2)+'\n');
 console.log(JSON.stringify({source:wanted.source_id,chunks:output.length,largestTokenCount:Math.max(...output.map(x=>x.tokenCount)),charsCap:capText,tokenizerRev:modelRev}));

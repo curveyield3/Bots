@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {writeRefreshBatch,verifyRefresh} from './src/refresh-internal.js';
+const release=JSON.parse(await fs.readFile('.wrangler/knowledge-refresh/release.json','utf8'));
+const data=new Map(),vec=Array(384).fill(.1);
+const e={AI:{run:async(_model,o)=>({data:o.text.map(()=>vec)})},VECTORIZE:{upsert:async v=>{for(const record of v)data.set(record.id,record);return{mutationId:'mock'};},getByIds:async ids=>ids.map(i=>data.get(i)).filter(Boolean),query:async()=>({matches:[...data.values()].filter(v=>v.metadata.sourceId.endsWith('five-ways-boosthub-increases-yield')).slice(0,1)})}};
+assert.equal((await verifyRefresh(e,release)).ready,false);
+for(let i=1;i<=release.batches.length;i++)await writeRefreshBatch(e,release,i);
+assert.equal(data.size,release.chunkCount);
+await writeRefreshBatch(e,release,1);assert.equal(data.size,release.chunkCount);
+assert.equal((await verifyRefresh(e,release)).ready,true);
+await assert.rejects(()=>writeRefreshBatch(e,release,0),/invalid_release_batch/);
+console.log('Stage 2.5 local: isolated 16-batch refresh, verification, and idempotent replay passed');

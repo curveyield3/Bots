@@ -19,11 +19,24 @@ export async function ingestPilot(env){
 export async function queryPilot(env){
   const q=await embedText(env.AI,query);
   const r=await env.VECTORIZE.query(q,{namespace,topK:4,returnMetadata:'all'});
-  const matches=(r?.matches||[]).filter(x=>x?.metadata?.status==='CURRENT'&&x.metadata.sourceId===approved);
+  const valid=x=>x?.metadata?.status==='CURRENT'&&x.metadata.sourceId===approved;
+  let matches=(r?.matches||[]).filter(valid);
+  let broadCount=0, storedNamespace='unset', byIdCount=0;
   let indexed;
   if(!matches.length&&typeof env.VECTORIZE.getByIds==='function'){
     const known=await env.VECTORIZE.getByIds(data.map(x=>x.id));
-    indexed=(Array.isArray(known)?known:known?.vectors||[]).length;
+    const records=Array.isArray(known)?known:known?.vectors||[];
+    indexed=records.length;
+    storedNamespace=records.length&&records.every(x=>x.namespace===namespace)?'expected':records.some(x=>x.namespace)?'different':'unset';
+    if(indexed){
+      const global=await env.VECTORIZE.query(q,{topK:8,returnMetadata:'all'});
+      broadCount=global?.matches?.length||0;
+      matches=(global?.matches||[]).filter(valid);
+      if(!matches.length&&typeof env.VECTORIZE.queryById==='function'){
+        const check=await env.VECTORIZE.queryById(data[0].id,{topK:4,namespace,returnMetadata:'all'});
+        byIdCount=check?.matches?.length||0;
+      }
+    }
   }
-  return {matches:matches.length,providerMatches:r?.matches?.length||0,indexed,source:matches[0]?.metadata?.url,section:matches[0]?.metadata?.section};
+  return {matches:matches.length,providerMatches:r?.matches?.length||0,indexed,broadCount,storedNamespace,byIdCount,source:matches[0]?.metadata?.url,section:matches[0]?.metadata?.section};
 }

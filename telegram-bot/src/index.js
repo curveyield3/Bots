@@ -6,6 +6,11 @@ import {admitModel,runtimeLimits} from './limits.js';
 import {lockerFacts,lockerAnswer} from './locker-facts.js';
 import {vectorCanary} from './vector-smoke.js';
 import {ingestPilot,queryPilot} from './pilot-ingest.js';
+import {answerKnowledge} from './knowledge-answer.js';
+import {confirmedPrivatePair} from './refresh-admin.js';
+import {writeRefreshBatch,verifyRefresh} from './refresh-internal.js';
+import refreshRelease from '../.wrangler/knowledge-refresh/release.json' with {type:'json'};
+import knowledgeCases from '../knowledge/pilot-evaluation.json' with {type:'json'};
 import {generate} from './model.js';
 import {CURVEYIELD_SYSTEM_PROMPT,personalityCases} from './personality.js';
 const ranPersonality=new Set();
@@ -196,9 +201,41 @@ export async function webhook(r,e,ctx){
               await reply(e,m,'BoostHub ingestion queued: '+result.sent+' verified source chunks.');
             }else{
               const result=await queryPilot(e);
-              await reply(e,m,result.matches?'BoostHub retrieval matched '+result.matches+' current chunks. Top section: '+result.section+'\n'+result.source:'BoostHub retrieval has no current match yet (stored '+String(result.indexed??'unknown')+', search results '+result.providerMatches+').');
+              await reply(e,m,result.matches?'BoostHub retrieval matched '+result.matches+' current chunks. Top section: '+result.section+'\n'+result.source:'BoostHub retrieval has no current match yet (stored '+String(result.indexed??'unknown')+', search results '+result.providerMatches+', unfiltered '+result.broadCount+', by ID '+result.byIdCount+', namespace '+result.storedNamespace+').');
             }
           }catch(error){log('pilot_ingestion_or_query_failed',502);await reply(e,m,'The private knowledge probe did not complete.');}
+        })());
+        return json({ok:true});
+      }
+      const runKnowledge=mode.kind==='command'&&m.text.trim().match(/^\/status@[A-Za-z0-9_]+\s+qa-know-([1-4])$/i)?.[1];
+      if(runKnowledge){
+        ctx.waitUntil((async()=>{
+          try{
+            const limits=await grant();if(!limits)return;
+            const q=knowledgeCases[Number(runKnowledge)-1]?.question;
+            const v=await answerKnowledge(e,q,limits.output);
+            await reply(e,m,'Knowledge '+runKnowledge+': '+v.answer);
+            console.info(JSON.stringify({event:'knowledge_acceptance_case',case:Number(runKnowledge),sourceCount:v.sourceCount,modelCalled:v.modelCalled}));
+          }catch{log('knowledge_test_failed',502);}
+        })());
+        return json({ok:true});
+      }
+      const refresh=mode.kind==='command'&&m.text.trim().match(/^\/status@[A-Za-z0-9_]+\s+qa-refresh-(\d{1,2}|verify)$/i)?.[1]?.toLowerCase();
+      if(refresh){
+        ctx.waitUntil((async()=>{
+          try{
+            if(!await confirmedPrivatePair(e,m)){log('knowledge_admin_rejected',403);return;}
+            if(typeof e.USER_RATE_LIMITER?.limit!=='function'||!(await e.USER_RATE_LIMITER.limit({key:'knowledge-refresh:'+String(m.chat.id)}))?.success){
+              await reply(e,m,'The private refresh is rate-limited; retry in one minute.');return;
+            }
+            if(refresh==='verify'){
+              const result=await verifyRefresh(e,refreshRelease);
+              await reply(e,m,'Refresh generation: '+result.count+'/'+result.total+' source-version checked, '+result.searchMatches+' known BoostHub results. '+(result.ready?'Ready for acceptance checks.':'Not ready.'));
+            }else{
+              const result=await writeRefreshBatch(e,refreshRelease,Number(refresh));
+              await reply(e,m,'Knowledge refresh batch '+result.number+'/'+result.total+' queued: '+result.count+' current source chunks.');
+            }
+          }catch{log('private_knowledge_refresh_failed',502);await reply(e,m,'The private knowledge refresh request did not complete.');}
         })());
         return json({ok:true});
       }
