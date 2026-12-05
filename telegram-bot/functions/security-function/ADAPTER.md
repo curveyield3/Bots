@@ -1,12 +1,14 @@
-# Guard intake and outbox
+# Guard intake, outbox and cleanup alarm
 
-This branch checkpoint adds shadow-only Telegram intake and a SQLite Durable Object outbox, not a deployed bot.
+This checkpoint is shadow-only; it is not a deployed bot.
 
-- Ingress authenticates Telegram's webhook secret, checks a single configured supergroup, and accepts recent direct-join, departure and scoped private verification events.
-- The incoming update receipt and normalized event commit together. The CAPTCHA state transition and its resulting cleanup actions commit together. Replayed updates or accepted transitions do not create a second action.
-- Private callbacks carry a selected choice, never a decision. The challenge executor must compute correctness from server-side state and bind it to the original member and prompt. The current Worker does not consume queued jobs, schedule alarms, call Telegram, enroll a member, or change permissions.
-- Next: add an alarm-driven consumer, stored challenge generation, role and restriction ownership checks, and a mocked Telegram transport. Add bounded retention before enabling real shadow traffic. Test missing permissions, Telegram rate limits, timeout, and retries before considering deployment.
+- Telegram updates are authenticated and restricted to one configured supergroup. Normalized direct-join, departure and scoped private verification events enter a SQLite Durable Object outbox.
+- Update receipts and jobs commit together. Challenge changes and cleanup actions also commit together.
+- The alarm processes expiration and can drain exact-message deletions against an explicitly enabled **test service binding**. No production Telegram transport exists here. Separate restriction, admission and removal jobs remain held. If the worker restarts, deletion can be retried after a short lease; successfully deleted or already absent messages are terminal. Rate limits delay only the affected job. Delivery is retryable and idempotent by message target, not exactly-once remote delivery.
+- Queue and receipt retention is bounded. Terminal jobs discard their payload. The per-group next due alarm also handles retention; no idle polling runs.
 
-Offline verification: `node --test guard.test.mjs guard-adapter.test.mjs`. The adapter tests use Node SQLite and fixture webhooks, not real Telegram calls.
+The next stage is a server-side challenge executor: group- and actor-bound enrollment, private prompt generation and answer checking, recorded Telegram message IDs, and fixture tests covering join through cleanup. Only after that should separate enforcement operation handlers be integrated, with rights and restriction ownership checks.
 
-API references: [Telegram webhook](https://core.telegram.org/bots/api#setwebhook), [Durable Object SQLite storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/).
+Offline verification: `node --test guard.test.mjs guard-cleanup.test.mjs` (includes the ingress/outbox tests). This uses Node SQLite and fixtures, no real Telegram requests.
+
+API references: [Telegram webhook](https://core.telegram.org/bots/api#setwebhook), [Telegram deleteMessage](https://core.telegram.org/bots/api#deletemessage), [Durable Object alarms](https://developers.cloudflare.com/durable-objects/api/alarms/).

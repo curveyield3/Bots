@@ -11,7 +11,7 @@ const example={update_id:123,chat_member:{chat:{id:Number(group),type:'supergrou
 const token='abcdefghijklmnopqrstuvwxyzABC123';
 const callback={update_id:88,callback_query:{id:'123456',from:u,data:'g:'+token+':3',
   message:{message_id:51,chat:{id:42,type:'private'}}}};
-function storage(db) {
+export function storage(db) {
   return {
     transactionSync(fn) {
       db.exec('BEGIN');
@@ -20,7 +20,7 @@ function storage(db) {
     },
     sql:{exec(q,...args){
       const stmt=db.prepare(q);
-      if(/^\s*SELECT/i.test(q))return {toArray:()=>stmt.all(...args)};
+      if(/^\s*(SELECT|PRAGMA)/i.test(q))return {toArray:()=>stmt.all(...args)};
       const res=stmt.run(...args);return {rowsWritten:Number(res.changes)};
     }}
   };
