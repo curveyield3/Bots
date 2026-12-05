@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import worker from './src/index.js';
-import {heartbeatCron,runScheduledHeartbeat} from './src/scheduled-heartbeat.js';
+import {heartbeatCron,runScheduledHeartbeat,setHeartbeatAlarm,runHeartbeatAlarm} from './src/scheduled-heartbeat.js';
 const records=[],capture=log=>records.push(JSON.parse(log));
 const when=Date.parse('2026-12-05T04:40:00Z');
 assert.equal(runScheduledHeartbeat({cron:'* * * * *',scheduledTime:when},capture),false);
@@ -9,4 +9,13 @@ assert.equal(records.length,0);
 const previous=console.info;
 try{console.info=capture;await worker.scheduled({cron:heartbeatCron,scheduledTime:when},{},{});}finally{console.info=previous;}
 assert.deepEqual(records,[{event:'curveyield_monitor_heartbeat',scheduledUtc:'2026-12-05T04:40:00.000Z',cron:heartbeatCron}]);
+let next=null;const state=new Map();const storage={put:async(k,v)=>state.set(k,v),get:async k=>state.get(k),delete:async k=>state.delete(k),getAlarm:async()=>next,setAlarm:async t=>{next=t;},deleteAlarm:async()=>{next=null;}};
+assert.equal(await runHeartbeatAlarm(storage,when,capture),false);
+assert.equal(await setHeartbeatAlarm(storage,true,when+100),true);
+assert.equal(next,when+600000);
+await setHeartbeatAlarm(storage,true,when+599999);assert.equal(next,when+600000);
+assert.equal(await runHeartbeatAlarm(storage,when+600000,capture),true);assert.equal(next,when+1200000);
+assert.equal(records.at(-1).scheduledUtc,'2026-12-05T04:50:00.000Z');
+assert.equal(await setHeartbeatAlarm(storage,false),false);assert.equal(next,null);
+assert.equal(await runHeartbeatAlarm(storage,when+1200000,capture),false);
 console.log('Phase 5 heartbeat: production scheduler entry point and exact UTC marker passed locally');

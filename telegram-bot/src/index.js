@@ -1,6 +1,6 @@
 import {publicBotRequest,screenPublicQuestion,admitPublicQuestion} from './public-qa.js';
 import {executePublicReceiptTool} from './protocol-receipt-tool.js';
-import {runScheduledHeartbeat} from './scheduled-heartbeat.js';
+import {runScheduledHeartbeat,heartbeatObject} from './scheduled-heartbeat.js';
 import {allowUnsolicitedReply} from './ambient-relevance.js';
 import {curatedGroupScope,recordCuratedGroupEvent,currentCuratedGroupEvents,purgeExpiredCuratedGroupEvents} from './group-events.js';
 import {verifySyntheticUserMemory} from './user-memory-canary.js';
@@ -104,6 +104,20 @@ export async function webhook(r,e,ctx){
           log('public_answer_unavailable',503);
           await reply(e,m,'Documentation answers are temporarily unavailable. Please try again later.');
         }
+      })());
+      return json({ok:true});
+    }
+    const monitorCommand=typeof m?.text==='string'&&/^\/monitor_(start|stop)@([a-z0-9_]+)$/i.exec(m.text.trim());
+    if(monitorCommand&&ctx&&monitorCommand[2].toLowerCase()===String(e.BOT_USERNAME).toLowerCase()&&
+       e.TEST_GROUP_ID&&String(m.chat?.id)===String(e.TEST_GROUP_ID)){
+      if(!await reserveUpdate(e.BOT_ID,u.update_id,{origin:new URL(r.url).origin}))return json({ok:true});
+      ctx.waitUntil((async()=>{
+        try{
+          if(!await confirmedPrivatePair(e,m))return;
+          const enabled=monitorCommand[1].toLowerCase()==='start';
+          const result=await e.TELEGRAM_CHAT_STATE.getByName(heartbeatObject).setMonitorHeartbeat(enabled);
+          await reply(e,m,result===enabled?(enabled?'Monitoring heartbeat armed; no Telegram alerts are sent.':'Monitoring heartbeat stopped.'):'Monitoring heartbeat could not be changed.');
+        }catch{log('monitor_heartbeat_admin_failed',503);}
       })());
       return json({ok:true});
     }

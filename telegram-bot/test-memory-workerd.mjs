@@ -61,7 +61,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
     modulesRoot:resolve('src'),
     modules:[
       module('memory-test-fixture.js',fixture),
-      ...['chat-state.js','recent-window.js','memory-scope.js','rolling-summary.js','rolling-summary-canary.js','dm-memory-command.js','user-memory.js','user-memory-canary.js','group-events.js','ambient-relevance.js','public-qa.js'].map(name=>module(name,readFileSync(resolve('src',name),'utf8')))
+      ...['chat-state.js','scheduled-heartbeat.js','recent-window.js','memory-scope.js','rolling-summary.js','rolling-summary-canary.js','dm-memory-command.js','user-memory.js','user-memory-canary.js','group-events.js','ambient-relevance.js','public-qa.js'].map(name=>module(name,readFileSync(resolve('src',name),'utf8')))
     ],
     compatibilityDate:'2026-12-01',
     d1Databases:{BOT_MEMORY_DB:'00000000-64c0-4829-a448-59d1f083118a'},
