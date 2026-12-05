@@ -1,7 +1,9 @@
 
 const upstream='https://chain.curveyield.org';
-const publicPaths=new Set(['/','/style.css','/app.js','/api/config']);
+const publicPaths=new Set(['/','/style.css','/app.js','/api/config','/layout.js']);
+const layoutScript="\n(() => {\n'use strict';\nconst by=id=>document.getElementById(id);\nconst transfer=by('transferPanel'), asset=by('asset'), dir=by('direction'), layout=transfer?.parentElement;\nconst cydx=by('cydxPanel'), claim=by('bridgeClaim'), redeem=by('redeemAsset')?.closest('section');\nconst main=transfer?.closest('main'), amount=by('amount'), xAmount=by('cydxAmount'), action=by('action'), xAction=by('cydxAction'), conn=by('connect');\nif(![transfer,asset,dir,layout,cydx,claim,redeem,main,amount,xAmount,action,xAction,conn,by('recipient')].every(Boolean))return;\nconst chains={deposit:['Arbitrum One','CurveYield Chain'],withdraw:['CurveYield Chain','Arbitrum One']};\nconst el=(tag,cls,txt)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(txt)a.textContent=txt;return a};\nconst button=(cls,text)=>{const b=el('button',cls,text);b.type='button';return b};\nconst pane=(title,...kids)=>{const s=el('div','v9-well');s.append(el('span','v9-label',title),...kids);return s};\nconst disclosure=(title,...kids)=>{const d=el('details','v9-details');d.append(el('summary','',title),...kids);return d};\nconst label=(input,title)=>{const l=el('label','v9-sr',title);l.htmlFor=input.id;return l};\nconst picker=el('select','v9-chip');picker.id='bridgeAssetPicker';\nconst payAmount=el('div','v9-amount'), source=el('span','v9-chain'), dst=el('span','v9-chain'), receiveAsset=el('span','v9-token'), estimate=el('span','v9-estimate','\\u2014');\namount.setAttribute('aria-label','Amount to bridge');xAmount.setAttribute('aria-label','CYDx amount to bridge');\npayAmount.append(amount,xAmount,label(picker,'Asset to bridge'),picker);\nconst receive=el('div','v9-amount');receive.append(estimate,receiveAsset);\nconst openWallet=button('primary full v9-connect','Connect wallet');openWallet.addEventListener('click',()=>conn.click());\r\nconst swap=button('v9-swap','\\u2193');swap.setAttribute('aria-label','Reverse bridge direction');\nconst hint=el('div','v9-hint');hint.setAttribute('role','status');\nconst tabs=el('nav','v9-tabs');tabs.setAttribute('aria-label','Bridge views');\nconst t=button('','Transfer'), a=button('','Activity');\nconst activity=el('section','v9-activity');activity.id='bridgeActivity';activity.setAttribute('aria-label','Bridge activity');\ntabs.append(t,a);\nconst details=disclosure('Transfer details',el('span','v9-label','Destination wallet'),by('recipient'),by('balance'),by('refresh'));\nconst network=layout.querySelector('.bridge-secondary');\nconst extras=disclosure('Redeem vault shares',redeem);\nconst publicStatus=by('health');\nconst oldNav=main.querySelector('.bridge-jumps'), oldTitle=main.querySelector('h1'), oldIntro=main.querySelector('.intro');\nconst provenance=main.querySelector(':scope > details');\nconst standard=el('div','v9-notes'); standard.append(by('flow'),by('yieldOptions'),by('result'));\nconst xStatus=by('cydxStatus'); xStatus.classList.add('v9-x-status');\nif(network)activity.append(claim,extras,network); else activity.append(claim,extras);\nif(publicStatus)activity.append(publicStatus); if(provenance)activity.append(provenance);\nmain.insertBefore(tabs,layout); main.append(activity);\ntransfer.replaceChildren(pane('You pay',source,payAmount),swap,pane('You receive',dst,receive),openWallet,action,xAction,hint,standard,xStatus,details,asset,dir);\nasset.hidden=true;dir.hidden=true;\noldNav?.remove();oldIntro?.remove();oldTitle?.classList.add('v9-sr');cydx.remove();\nlet type='canonical', lastDir=dir.value,changing=false;\nfunction syncOptions(){\n const current=type==='cydx'?'__cydx__':asset.value;\n picker.replaceChildren(...Array.from(asset.options).filter(o=>o.value&&!o.disabled).map(o=>new Option(o.textContent.split(' \\u00b7 ')[0],o.value)),new Option('CYDx','__cydx__'));\n picker.value=current;\n if(!picker.value&&picker.options.length)picker.selectedIndex=0;\n paint();\n}\nfunction paint(){\n const x=type==='cydx', wd=dir.value==='withdraw';\n const [c1,c2]=chains[wd?'withdraw':'deposit'];\n source.textContent=c1;dst.textContent=c2;receiveAsset.textContent=picker.selectedOptions[0]?.textContent??'';\n  const connected=conn.textContent.trim()!=='Connect wallet';\n amount.hidden=x;xAmount.hidden=!x;openWallet.hidden=connected;action.hidden=x||!connected;xAction.hidden=!x||!connected;standard.hidden=x;xStatus.hidden=!x||!connected;\n swap.disabled=x;swap.title=x?'CYDx is available only from CurveYield to Arbitrum One.':'Reverse direction';\n hint.textContent=x?'CYDx is outbound only. Claim on Arbitrum One in Activity.':wd?'After confirmation, claim on Arbitrum One in Activity.':'';\n hint.hidden=!hint.textContent;\n}\nfunction updateDirection(value){\n if(dir.value!==value){dir.value=value;dir.dispatchEvent(new Event('change',{bubbles:true}));}\n}\npicker.addEventListener('change',()=>{\n if(changing)return;changing=true;\n try{\n  if(picker.value==='__cydx__'){if(type!=='cydx')lastDir=dir.value;type='cydx';updateDirection('withdraw');}\n  else{\n   if(type==='cydx'){type='canonical';updateDirection(lastDir);}\n   if(asset.value!==picker.value){asset.value=picker.value;asset.dispatchEvent(new Event('change',{bubbles:true}));}\n  }\n }finally{changing=false;syncOptions();}\n});\nswap.addEventListener('click',()=>{if(type==='cydx')return;updateDirection(dir.value==='withdraw'?'deposit':'withdraw');paint();});\nnew MutationObserver(paint).observe(conn,{childList:true,subtree:true,characterData:true}); dir.addEventListener('change',paint);asset.addEventListener('change',()=>{if(!changing)syncOptions()});\nnew MutationObserver(()=>{if(!changing)syncOptions()}).observe(asset,{childList:true,subtree:true,attributes:true,characterData:true});\nfunction view(showActivity){\n layout.hidden=showActivity;activity.hidden=!showActivity;\n t.setAttribute('aria-pressed',String(!showActivity));a.setAttribute('aria-pressed',String(showActivity));\n}\nt.addEventListener('click',()=>view(false));a.addEventListener('click',()=>view(true));\nmain.classList.add('v9-ready');view(location.hash==='#bridgeClaim'||location.hash==='#bridgeActivity');syncOptions();\n})();";
 const bridgeCss=`
+
 /* cy-bridge-layout-v8: presentation only; controls retain all canonical DOM IDs. */
 body{background:radial-gradient(ellipse at 50% 3%,#153936 0,transparent 55%),#0a1217}
 header{padding:9px max(12px,calc((100% - 1120px)/2));gap:8px;flex-wrap:nowrap;min-height:58px}
@@ -56,11 +58,45 @@ main[data-page="bridge"] :is(a,button,input,select,summary):focus-visible{outlin
  .bridge-jumps a{min-height:29px;padding-block:4px}
 }
 @media(max-width:380px){header strong{font-size:15px}main[data-page="bridge"]{padding-top:10px}main[data-page="bridge"] .panel{padding:11px}.bridge-jumps{gap:5px}}
+
+
+/* cy-bridge-layout-v9 */
+body:has(.v9-ready){background:#080e17}
+main.v9-ready[data-page="bridge"]{width:min(100%,510px);padding:clamp(12px,5vh,48px) 13px 32px}
+.v9-ready [hidden]{display:none!important}
+.v9-tabs{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;margin:0 0 10px;background:#0a111d;border:1px solid #223142;border-radius:11px}
+.v9-tabs button{padding:6px 10px;min-height:32px;background:transparent;border:0;border-radius:7px;font-size:13px;color:#a5b6c3}
+.v9-tabs button[aria-pressed="true"]{background:#172232;color:#eff9f6}
+.v9-ready #transferPanel{display:block;background:transparent;border:0;box-shadow:none;padding:0;margin:0;position:relative}
+.v9-ready .v9-well{position:relative;display:grid;grid-template-columns:1fr auto;align-items:start;gap:5px 8px;background:#141e2b;border:1px solid #202e3d;border-radius:13px;padding:12px 15px;min-height:94px}
+.v9-ready .v9-well + .v9-well,.v9-swap + .v9-well{margin-top:4px}
+.v9-ready .v9-label{color:#a6b9c4;font-size:12px}
+.v9-ready .v9-chain{font-size:12px;color:#a9c0c7;text-align:right}
+.v9-ready .v9-amount{display:flex;align-items:center;gap:8px;grid-column:1/-1;min-width:0}
+.v9-ready .v9-amount input{width:0;min-width:0;flex:1 1 auto;min-height:38px;font-size:clamp(25px,6vw,36px);padding:0 0 0 1px;background:transparent;border:0;border-radius:4px;font-variant-numeric:tabular-nums}
+.v9-ready .v9-amount input::placeholder{color:#9ba8b6}
+.v9-ready .v9-estimate{flex:1;color:#9ba8b6;font-size:clamp(26px,6vw,36px);line-height:1.1;min-height:38px}
+.v9-ready select.v9-chip,.v9-ready .v9-token{width:auto;max-width:48%;padding:6px 9px;min-height:33px;font-size:14px;font-weight:700;border-radius:8px;background:#71e1b5;color:#102a25;border:0}
+.v9-ready .v9-token{background:#263849;color:#e7f6f1;display:flex;align-items:center;overflow-wrap:anywhere}
+.v9-ready .v9-swap{position:absolute;z-index:1;left:50%;top:79px;transform:translateX(-50%);padding:0;width:32px;height:32px;min-height:32px;border:3px solid #080e17;background:#1b2938;color:#defaf2;font-size:17px;font-weight:500}
+.v9-ready #action,.v9-ready #cydxAction,.v9-ready .v9-connect{display:block;width:100%;min-height:48px;margin:5px 0 0;border-radius:11px;font-size:16px}
+.v9-ready #action:disabled,.v9-ready #cydxAction:disabled{opacity:1;background:#182533;color:#9cafbf}
+.v9-ready #transferPanel #flow{margin-top:6px}
+.v9-ready .v9-hint{color:#acc4ce;font-size:12px;padding:7px 2px 0}
+.v9-ready .v9-details{margin:5px 0;padding:4px 2px;font-size:13px}
+.v9-ready #transferPanel #result,.v9-ready .v9-x-status{border:none;padding:1px 3px;margin:5px 0}
+.v9-ready .v9-activity{background:#141e2b;border:1px solid #202e3d;border-radius:13px;padding:12px 15px;color:#e9f5f0}
+.v9-ready .v9-activity .panel{background:transparent;border:0;box-shadow:none;padding:0;margin:0 0 8px}
+.v9-ready .v9-sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:350px){.v9-ready .v9-well{padding-inline:10px}.v9-ready .v9-chain{font-size:11px}}
+@media(max-height:550px){main.v9-ready[data-page="bridge"]{padding-top:8px}}
+
 `;
 function bridgeLayout(rewriter){
+  rewriter.on('head',{element(e){e.append('<script defer src="/layout.js?v=9"></script>',{html:true});}});
   let mainSection=0;
   return rewriter
-    .on('link[href="/style.css"]',{element(e){e.setAttribute('href','/style.css?v=8');}})
+    .on('link[href="/style.css"]',{element(e){e.setAttribute('href','/style.css?v=9');}})
     .on('main[data-page="bridge"] > h1',{element(e){e.setInnerContent('Bridge');}})
     .on('main[data-page="bridge"] > .intro',{element(e){e.setInnerContent('Move assets between Arbitrum One and CurveYield Chain.');e.after('<nav class="bridge-jumps" aria-label="Bridge sections"><a href="#transferPanel">Transfer</a><a href="#cydxPanel">CYDx withdrawal</a><a href="#bridgeClaim">Claim</a></nav>',{html:true});}})
     .on('main[data-page="bridge"] > .layout > section.panel',{element(e){e.setAttribute('id','transferPanel');}})
@@ -85,6 +121,7 @@ export default {
     if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Method not allowed',{status:405,headers:{Allow:'GET, HEAD'}});
     if(!publicPaths.has(p))return new Response('Not found',{status:404});
     try{
+      if(p==='/layout.js')return new Response(request.method==='HEAD'?null:layoutScript,{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
       const u=await fetch(upstream+p,{method:request.method,redirect:'manual',signal:AbortSignal.timeout(10000)});
       if(!u.ok)return new Response('Canonical bridge is temporarily unavailable.',{status:503,headers:{'Cache-Control':'no-store'}});
       const h=new Headers(u.headers);
