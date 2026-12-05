@@ -50,7 +50,7 @@ export function normalizeUpdate(update, group, now) {
   }
   return null;
 }
-async function boundedJson(request) {
+export async function boundedJson(request) {
   if(!request.body)return null;
   const reader=request.body.getReader();let size=0;const decoder=new TextDecoder('utf-8',{fatal:true});
   let body='';

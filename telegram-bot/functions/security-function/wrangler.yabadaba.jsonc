@@ -1,0 +1,29 @@
+{
+  "name": "yabadaba-curveyield-bot",
+  "main": "yabadaba-worker.mjs",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false
+  },
+  "vars": {
+    "YABADABA_MODE": "off"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "YABADABA_OBSERVER",
+        "class_name": "YabadabaObserver"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "YabadabaObserver"
+      ]
+    }
+  ]
+}
