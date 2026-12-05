@@ -1,7 +1,72 @@
 
 const upstream='https://chain.curveyield.org';
 const publicPaths=new Set(['/','/style.css','/app.js','/api/config']);
-const notice="<aside class=\"notice\" role=\"status\"><strong>Canonical bridge.</strong> CYD and discovered yield-bearing assets use the existing CurveYield Chain routes. CYDx withdrawals use the separate panel below. Confirm in your own wallet. Withdrawals to Arbitrum still use the claim panel; keeper delivery and the new assisted fees are not active.</aside>";
+const bridgeCss=`
+/* cy-bridge-layout-v8: presentation only; controls retain all canonical DOM IDs. */
+body{background:radial-gradient(ellipse at 50% 3%,#153936 0,transparent 55%),#0a1217}
+header{padding:9px max(12px,calc((100% - 1120px)/2));gap:8px;flex-wrap:nowrap;min-height:58px}
+header strong{font-size:17px}header nav{display:none}header #connect{white-space:nowrap;padding:8px 10px}
+main[data-page="bridge"]{width:min(100%,520px);padding:15px 12px 42px;display:flex;flex-direction:column;align-items:stretch;min-width:0}
+main[data-page="bridge"]>h1{text-align:left;font-size:clamp(24px,5vw,34px);letter-spacing:-.045em;margin:0 0 3px;line-height:1.12}
+main[data-page="bridge"]>.intro{text-align:left;margin:0 0 9px;font-size:13px;line-height:1.35}
+.bridge-jumps{display:flex;gap:8px;margin:0 0 8px;border-bottom:1px solid var(--line);overflow:visible}
+.bridge-jumps a{display:inline-flex;padding:7px 5px;color:#b9ccce;font-size:13px;line-height:1.2;align-items:center;min-height:34px}
+.bridge-jumps a:first-child{color:var(--accent);border-bottom:2px solid var(--accent)}
+main[data-page="bridge"] .layout{display:block}
+main[data-page="bridge"] .panel{padding:12px 14px;margin:0 0 10px;border-radius:15px;box-shadow:0 12px 25px #0002;min-width:0}
+main[data-page="bridge"] .panel>h2{margin:0 0 4px;font-size:17px}
+main[data-page="bridge"] .panel p{margin:5px 0;font-size:13px;line-height:1.35}
+main[data-page="bridge"] .label{margin:8px 0 4px;font-size:13px;line-height:1.2}
+main[data-page="bridge"] input,main[data-page="bridge"] select{min-width:0;min-height:36px;padding:7px 9px}
+main[data-page="bridge"] button.full{margin-top:7px;min-height:36px;padding:7px 8px}
+main[data-page="bridge"] .notice{margin:5px 0;padding:7px 8px;font-size:12px;line-height:1.35}
+#transferPanel{scroll-margin-top:10px}
+#transferPanel #amount{font-size:19px;font-variant-numeric:tabular-nums}
+#transferPanel #flow{border:0;background:transparent;padding:0;color:#a8bec0;margin:5px 0}
+#transferPanel #recipient[readonly]{color:#b6c8c7}
+#transferPanel #action{margin-top:3px}
+#transferPanel #result:empty{display:none}
+#transferPanel #refresh{background:transparent;color:#94b7b2;border-color:transparent;margin-top:1px;font-size:12px}
+main[data-page="bridge"]>#health{order:8}
+main[data-page="bridge"]>.bridge-secondary{order:7}
+main[data-page="bridge"]>.bridge-secondary>summary{padding:8px 0;font-size:13px}
+main[data-page="bridge"]>details:not(.bridge-secondary){order:9}
+main[data-page="bridge"] .bridge-claim{scroll-margin-top:10px}
+main[data-page="bridge"] :is(a,button,input,select,summary):focus-visible{outline:2px solid #71efbd;outline-offset:2px}
+#transferPanel{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;column-gap:10px}
+#transferPanel>*{min-width:0;grid-column:1/-1}
+#transferPanel #flow{order:3}
+#transferPanel #refresh{order:4}
+#transferPanel #result{order:5}
+#transferPanel #action{min-height:42px}
+#transferPanel #balance{margin:3px 0 0}
+@media(min-width:510px){
+ #transferPanel{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+ #transferPanel label[for="direction"]{grid-column:1;grid-row:2}
+ #transferPanel label[for="asset"]{grid-column:2;grid-row:2}
+ #transferPanel #direction{grid-column:1;grid-row:3}
+ #transferPanel #asset{grid-column:2;grid-row:3}
+}
+@media(max-height:540px){
+ header{min-height:49px;padding-block:4px}
+ header #connect{min-height:38px}
+ main[data-page="bridge"]{padding-top:8px}
+ main[data-page="bridge"]>.intro{margin-bottom:3px}
+ .bridge-jumps{margin-bottom:6px}
+ .bridge-jumps a{min-height:29px;padding-block:4px}
+}
+@media(max-width:380px){header strong{font-size:15px}main[data-page="bridge"]{padding-top:10px}main[data-page="bridge"] .panel{padding:11px}.bridge-jumps{gap:5px}}
+`;
+function bridgeLayout(rewriter){
+  let mainSection=0;
+  return rewriter
+    .on('link[href="/style.css"]',{element(e){e.setAttribute('href','/style.css?v=8');}})
+    .on('main[data-page="bridge"] > h1',{element(e){e.setInnerContent('Bridge');}})
+    .on('main[data-page="bridge"] > .intro',{element(e){e.setInnerContent('Move assets between Arbitrum One and CurveYield Chain.');e.after('<nav class="bridge-jumps" aria-label="Bridge sections"><a href="#transferPanel">Transfer</a><a href="#cydxPanel">CYDx withdrawal</a><a href="#bridgeClaim">Claim</a></nav>',{html:true});}})
+    .on('main[data-page="bridge"] > .layout > section.panel',{element(e){e.setAttribute('id','transferPanel');}})
+    .on('main[data-page="bridge"] > .layout > aside',{element(e){e.before('<details class="bridge-secondary"><summary>Networks and supported assets</summary>',{html:true});e.after('</details>',{html:true});}})
+    .on('main[data-page="bridge"] > section.panel',{element(e){if(mainSection++===0)e.setAttribute('id','bridgeClaim');}});
+}
 const cyDxPanel="<section class=\"panel\" id=\"cydxPanel\"><h2>Bridge CYDx to Arbitrum One</h2><p>Move canonical CurveYield CYDx to the external Arbitrum representation. Approve only the entered amount if needed, initiate the withdrawal, then use the Arbitrum claim panel. The Arbitrum-to-CurveYield return is not enabled here.</p><label for=\"cydxAmount\" class=\"label\">Amount (CYDx)</label><input id=\"cydxAmount\" inputmode=\"decimal\" autocomplete=\"off\" placeholder=\"0.00\"><button id=\"cydxAction\" class=\"primary full\" disabled>Approve / initiate CYDx withdrawal</button><div id=\"cydxStatus\" class=\"notice\" role=\"status\">Connect your wallet to continue. Transfers remain disabled if the canonical bridge script is incompatible.</div></section>";
 const oldClaim=" const b=cfg.bridge,standard=same(sender,b.childStandard)&&same(to,b.parentStandard),custom=same(sender,b.childCustom)&&same(to,b.parentCustom);\n if(value!==0n||!standard&&!custom||!data.toLowerCase().startsWith(\"0x2e567b36\"))return null;\n const d=data.slice(10),token=toAddress(\"0x\"+wordAt(d,0)),recipient=toAddress(\"0x\"+wordAt(d,2)),amount=numAt(d,3);\n return{sender,to,index,l2Block,l1Block,timestamp,value,data,kind:\"vault shares\",token,recipient,amount};";
 const newClaim=" const b=cfg.bridge,standard=same(sender,b.childStandard)&&same(to,b.parentStandard),custom=same(sender,b.childCustom)&&same(to,b.parentCustom);\n const reverse=same(sender,cyDxRoute.childGateway)&&same(to,cyDxRoute.parentGateway);\n if(value!==0n||(!standard&&!custom&&!reverse)||!data.toLowerCase().startsWith(\"0x2e567b36\"))return null;\n const d=data.slice(10),token=toAddress(\"0x\"+wordAt(d,0)),recipient=toAddress(\"0x\"+wordAt(d,2)),amount=numAt(d,3);\n if(reverse)return same(token,cyDxRoute.token)&&amount>0n?{sender,to,index,l2Block,l1Block,timestamp,value,data,kind:\"CYDx\",recipient,amount}:null;\n return{sender,to,index,l2Block,l1Block,timestamp,value,data,kind:\"vault shares\",token,recipient,amount};";
@@ -31,12 +96,13 @@ export default {
         const extended=extendApp(js);
         return new Response(extended??js,{headers:h});
       }
+      if(p==='/style.css'&&request.method==='GET'){const css=await u.text(); for(const name of ['Content-Length','Content-Encoding','ETag'])h.delete(name);h.set('Cache-Control','no-store');return new Response(css+bridgeCss,{status:u.status,headers:h});}
       if(p!=='/'||request.method==='HEAD')return new Response(u.body,{status:u.status,headers:h});
       h.delete('Content-Length');h.delete('ETag');
-      return new HTMLRewriter().on('main[data-page="bridge"]', {element(e){e.prepend(notice,{html:true});}})
+      return bridgeLayout(new HTMLRewriter())
         .on('div.layout',{element(e){e.after(cyDxPanel,{html:true});}})
         .on('header nav a[href="/admin"]',{element(e){e.remove();}})
         .transform(new Response(u.body,{status:u.status,headers:h}));
-    }catch{return new Response('Canonical bridge is temporarily unavailable.',{status:503,headers:{'Cache-Control':'no-store'}});}
+    }catch(error){console.error("bridge upstream/markup",error instanceof Error ? error.message : "unknown");return new Response('Canonical bridge is temporarily unavailable.',{status:503,headers:{'Cache-Control':'no-store'}});}
   }
 };
