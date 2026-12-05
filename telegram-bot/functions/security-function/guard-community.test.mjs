@@ -88,3 +88,13 @@ test('an explicit @mention skips the timer, but wrong scope and stale alarms do 
     k.advance(500);await k.open().alarm();assert.equal(k.calls.length,1);
   }finally{k.db.close()}
 });
+test('source-backed documentation survives a restart and does not answer passing mentions',async()=>{
+  const k=f({schedule:true});try{
+    const statement=k.msg('I saw some discussion about market creator fees',1,20);
+    await k.open().observe(statement); assert.equal(k.alarms.length,0);
+    await k.open().observe(k.msg('Can someone explain market creator fees?',2,20));
+    assert.equal(k.calls.length,0); assert.equal(k.alarms.length,1);
+    k.advance(360); await k.open().alarm();
+    assert.match(k.calls[0].body.text,/docs\.curveyield\.com\/curveyield-markets\/market-creator-fees/);
+  }finally{k.db.close()}
+});

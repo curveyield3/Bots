@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Narrow, unsolicited FAQ replies for the official DAO. No message text is persisted.
+// Scoped FAQ replies for the official DAO. No message text is persisted.
+import {publicKnowledgeAnswer,knowledgeCopy} from './guard-knowledge.mjs';
 const answers=[
   [/\b(?:where (?:are|is|can i find)|link to|anyone (?:got|have))\b.{0,42}\b(?:curve\s?yield\s+)?(?:docs|documentation)\b/iu,
    'The CurveYield docs are at https://docs.curveyield.com/. They give the why behind each product before the nuts and bolts.'],
@@ -26,10 +27,13 @@ export function communityQuestion(update,{group,bot,now}){
   const text=value.normalize('NFKC').trim();
   if(!text||/^(?:[>/"“‘]|https?:)/iu.test(text)||/\b(?:scam|phishing|hack(?:ed)?|seed phrase|private key|send me|dm me|test(?:ing)?|pretend|quote)\b/iu.test(text)||
      /@[a-z0-9_]+/iu.test(text.replace(/@yabadabobot\b/giu,'')))return null;
+  const direct=/@yabadabobot\b/iu.test(text)||String(m.reply_to_message?.from?.id)===bot;
   const matched=answers.findIndex(([q])=>q.test(text));
-  if(matched<0)return null;
+  const question= /[?]\s*$/u.test(text)||/^(?:what|where|how|why|can you|could you|please explain|tell me about)\b/iu.test(text);
+  const docs=matched<0&&(direct||question)?publicKnowledgeAnswer(text):null;
+  if(matched<0&&!docs)return null;
   return {message:m.message_id,actor:m.from.id,topic:positive(m.message_thread_id)?m.message_thread_id:0,
-    answer:matched,copy:answers[matched][1],direct:/@yabadabobot\b/iu.test(text)||String(m.reply_to_message?.from?.id)===bot};
+    answer:docs?1000+docs.id:matched,copy:docs?.text??answers[matched][1],direct};
 }
 export class CommunityFAQ {
   constructor(storage,{group,bot,clock,call,allowed,delay=()=>300+Math.floor(Math.random()*181),schedule=true}){
@@ -77,7 +81,7 @@ export class CommunityFAQ {
       if(row.due<now-120){
         this.sql.exec("UPDATE community_faq_queue SET state='expired' WHERE message=? AND state='pending'",row.message);continue;
       }
-      await this.#send({...row,copy:answers[row.answer]?.[1]},now,{queued:true});
+      await this.#send({...row,copy:row.answer>=1000?knowledgeCopy(row.answer-1000):answers[row.answer]?.[1]},now,{queued:true});
     }
     await this.arm();
   }
