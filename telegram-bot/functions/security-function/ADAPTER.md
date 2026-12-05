@@ -12,6 +12,8 @@ Moderation intake is a separate opt-in fixture. It accepts only the configured s
 
 The offline evidence extractor and replay corpus model exact configured scam destinations, explicit identity or unauthorized support claims, targeted DM solicitation and external promotion. The fixtures supply role, policy and relationship attestations. Missing relationship evidence is not evidence of no relationship. Quotes, forwards and reports are not treated as the sender's own solicitation. Rules cover a narrow English-language sample and do not identify every scam or promotion. Message text and destinations stay in the test process; only scoped evidence and keyed fingerprints reach the policy reducer. This extractor is not imported by the Worker.
 
-Offline verification: `node --test guard.test.mjs guard-evidence.test.mjs`. This runs the policy, ingress, cleanup, end-to-end flow, member-action fixtures and synthetic moderation replays.
+The end-to-end replay feeds synthetic text and evidence into the SQLite proposal ledger. A durable revision head ignores delayed older originals or edits for an already-observed message, even after reopening the store. Historical plans are not a moderation queue and are never executed. The test also verifies that an overturned mute doesn't contribute to the rolling ban threshold, and that stored moderation records contain no raw text or destination.
+
+Offline verification: `node --test guard.test.mjs guard-replay.test.mjs`. This runs the policy, ingress, cleanup, end-to-end flow, member-action fixtures and synthetic moderation replays.
 
 See [UPSTREAM.md](UPSTREAM.md) for Marie and JoinCaptchaBot attribution. API references: [Telegram](https://core.telegram.org/bots/api), [Cloudflare alarms](https://developers.cloudflare.com/durable-objects/api/alarms/).

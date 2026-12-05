@@ -21,8 +21,8 @@ export async function normalizeModeration(update,group,now,secret){
   const mac=async d=>Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,encoder.encode(JSON.stringify(d)))),
     n=>n.toString(16).padStart(2,'0')).join('');
   const quoted=Array.isArray(entities)&&entities.some(x=>x?.type==='blockquote'||x?.type==='expandable_blockquote');
-  const revision=await mac(['guard:revision:v2',group,String(m.from.id),String(m.message_id),
-    revisionAt,isCaption,body,links,quoted,!!m.forward_origin,!!m.is_automatic_forward,m.reply_to_message?.from?.id??null]);
+  const revision=await mac(['guard:revision:v3',group,String(m.from.id),String(m.message_id),
+    revisionAt,edited?update.update_id:null,isCaption,body,links,quoted,!!m.forward_origin,!!m.is_automatic_forward,m.reply_to_message?.from?.id??null]);
   const fingerprint=await mac(['guard:flood:v1',group,String(m.from.id),
     body.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase(),links]);
   return {id:String(update.update_id),group,user:String(m.from.id),message:String(m.message_id),

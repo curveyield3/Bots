@@ -30,6 +30,8 @@ export class GuardStore {
     this.sql.exec('CREATE INDEX IF NOT EXISTS guard_mod_age ON moderation_observation(expires)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS moderation_flood (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, snapshot TEXT NOT NULL)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS guard_flood_age ON moderation_flood(expires)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS moderation_head (id TEXT PRIMARY KEY, occurred INTEGER NOT NULL, edited INTEGER NOT NULL, update_id INTEGER NOT NULL, expires INTEGER NOT NULL)');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS guard_head_age ON moderation_head(expires)');
   }
   #add(id,due,payload) {
     const lane=payload.type==='telegram-update'?'flow':payload.type==='expiry'?'expiry':payload.job?.action==='delete-message'?'cleanup':
@@ -54,16 +56,27 @@ export class GuardStore {
     });
   }
   observeModeration(event,evidence,now) {
+    if(event?.kind!=='moderation-message'||!Number.isSafeInteger(now)||!Number.isSafeInteger(event.occurredAt)||
+       event.occurredAt<=now-300||event.occurredAt>now+30||!Number.isSafeInteger(Number(event.id))||
+       Number(event.id)<=0)return null;
     return this.storage.transactionSync(()=>{
-      const id=[event.group,event.user,event.message,event.revision].join(':');
+      const incident=[event.group,event.user,event.message].join(':');
+      const id=[incident,event.revision].join(':');
+      const ordinal=Number(event.id), edited=Number(event.edited);
+      const head=this.sql.exec('SELECT occurred,edited,update_id FROM moderation_head WHERE id=? AND expires>?',
+        incident,now).toArray()[0];
+      if(head&&(head.edited>edited||head.occurred>event.occurredAt||
+        (head.occurred===event.occurredAt&&head.edited===edited&&head.update_id>=ordinal)))return null;
       if(this.sql.exec('SELECT id FROM moderation_observation WHERE id=?',id).toArray().length)return null;
+      this.sql.exec('INSERT OR REPLACE INTO moderation_head VALUES (?,?,?,?,?)',
+        incident,event.occurredAt,edited,ordinal,now+KEEP);
       const key=[event.group,event.user,event.fingerprint].join(':');
       const row=this.sql.exec('SELECT snapshot FROM moderation_flood WHERE id=? AND expires>?',key,now).toArray()[0];
       const verdict=evaluateModeration(event,evidence,row?JSON.parse(row.snapshot):null,now);
       if(verdict.flood)this.sql.exec('INSERT OR REPLACE INTO moderation_flood VALUES (?,?,?)',
         key,Math.max(now,event.occurredAt)+15,JSON.stringify(verdict.flood));
       const {actions,reason,muteSeconds,messages}=verdict;
-      const plan={incident:[event.group,event.user,event.message].join(':'),actions,reason,muteSeconds,messages,
+      const plan={incident,actions,reason,muteSeconds,messages,
         mode:'fixture-proposal-only'};
       this.sql.exec('INSERT INTO moderation_observation VALUES (?,?,?)',id,now+KEEP,JSON.stringify(plan));
       return plan;
@@ -139,6 +152,7 @@ export class GuardStore {
       this.sql.exec('DELETE FROM challenge WHERE expires<=?',now);
       this.sql.exec('DELETE FROM moderation_observation WHERE expires<=?',now);
       this.sql.exec('DELETE FROM moderation_flood WHERE expires<=?',now);
+      this.sql.exec('DELETE FROM moderation_head WHERE expires<=?',now);
       this.sql.exec("DELETE FROM work WHERE created<=? AND (state!='leased' OR due<=?)",now-KEEP,now);
     });
   }
@@ -147,7 +161,7 @@ export class GuardStore {
       "SELECT MIN(due) AS value FROM work WHERE "+this.#scope(cleanup,flow,member)+" AND state IN ('queued','leased') "+
       "UNION ALL SELECT MIN(CASE WHEN state='leased' THEN MAX(created+?,due) ELSE created+? END) FROM work "+
       "UNION ALL SELECT MIN(expires) FROM receipt UNION ALL SELECT MIN(expires) FROM challenge "+
-      "UNION ALL SELECT MIN(expires) FROM moderation_observation UNION ALL SELECT MIN(expires) FROM moderation_flood)",KEEP,KEEP).toArray()[0];
+      "UNION ALL SELECT MIN(expires) FROM moderation_observation UNION ALL SELECT MIN(expires) FROM moderation_flood UNION ALL SELECT MIN(expires) FROM moderation_head)",KEEP,KEEP).toArray()[0];
     return r?.next??null;
   }
 }
