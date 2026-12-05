@@ -11,7 +11,7 @@ export function createChallenge({ token, group, user, now, mode, restrictionRef 
            mode, restrictionRef, remaining: 3, status: 'pending', messages: [] };
 }
 const job = (s, action, data={}) => ({ id: [s.token,action,data.chat,data.message].join(':'),
-  action, group: s.group, user: s.user, ...data });
+  action, group: s.group, user: s.user, token: s.token, memberSession: s.joinId, ...data });
 const purge = (s, m) => job(s, 'delete-message', m);
 export function transition(s, e) {
   const nothing = { state: s, jobs: [] };

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {DurableObject} from 'cloudflare:workers';
 import {GuardStore} from './guard-store.mjs';
+import {makeFixtureMemberAction} from './guard-member.mjs';
 import {makeFixtureFlow} from './guard-flow.mjs';
 import {runGuardAlarm,makeCleanupTransport} from './guard-cleanup.mjs';
 import {handleTelegram} from './telegram-ingress.mjs';
@@ -19,6 +20,7 @@ export class GuardChat extends DurableObject {
     else await this.ctx.storage.setAlarm(Math.max(Date.now()+100,next*1000));
   }
   #hasFlow() {return this.#enabledFixture() && /^[A-Za-z0-9_]{5,32}$/.test(this.env.GUARD_FIXTURE_BOT??'');}
+  #hasMemberActions() {return this.#hasFlow()&&this.env.GUARD_MEMBER_FIXTURE==='enabled';}
   async alarm() {
     const transport=this.#enabledFixture()?makeCleanupTransport(async(method,body,signal)=>{
       // Deliberately a test service binding, never the public Telegram API.
@@ -29,21 +31,21 @@ export class GuardChat extends DurableObject {
     }):undefined;
     const clock=()=>Math.floor(Date.now()/1000);
     const group=this.env.GUARD_GROUP_ID;
-    const flow=this.#hasFlow()?makeFixtureFlow(this.guardStore,{group,clock,botName:this.env.GUARD_FIXTURE_BOT,
-      call:async(method,body,key,signal)=>{
+    const fixtureCall=async(method,body,key,signal)=>{
         const r=await this.env.GUARD_TEST_TRANSPORT.fetch('https://guard-fixture.invalid/flow',{
           method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,body,key}),signal});
         if(!r.ok&&r.status!==429)return {error_code:r.status};
         return r.json();
-      }
-    }):undefined;
-    await runGuardAlarm(this.guardStore,{group,clock,transport,flow});
-    await this.#arm(this.guardStore.nextWake(!!transport,!!flow));
+    };
+    const flow=this.#hasFlow()?makeFixtureFlow(this.guardStore,{group,clock,botName:this.env.GUARD_FIXTURE_BOT,call:fixtureCall}):undefined;
+    const member=this.#hasMemberActions()?makeFixtureMemberAction(this.guardStore,{group,clock,call:fixtureCall}):undefined;
+    await runGuardAlarm(this.guardStore,{group,clock,transport,flow,member});
+    await this.#arm(this.guardStore.nextWake(!!transport,!!flow,!!member));
   }
   async ingest(event,now) {
     if(event.group!==this.env.GUARD_GROUP_ID)throw new Error('Group not configured');
     const accepted=this.guardStore.ingest(event,now);
-    await this.#arm(this.guardStore.nextWake(this.#enabledFixture(),this.#hasFlow()));
+    await this.#arm(this.guardStore.nextWake(this.#enabledFixture(),this.#hasFlow(),this.#hasMemberActions()));
     return accepted;
   }
 }

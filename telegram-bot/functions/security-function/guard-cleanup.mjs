@@ -34,11 +34,11 @@ export function makeCleanupTransport(call, timeoutMs=5000) {
   };
 }
 
-export async function runGuardAlarm(store,{group,clock,transport,flow,limit=12}) {
+export async function runGuardAlarm(store,{group,clock,transport,flow,member,limit=12}) {
   const budget=Math.max(1,Math.min(12,Number.isInteger(limit)?limit:12));
   store.prune(clock());
   for(let i=0;i<budget;i++){
-    const now=clock(), row=store.claim(now,!!transport,!!flow);
+    const now=clock(), row=store.claim(now,!!transport,!!flow,!!member);
     if(!row)break;
     const {payload,lease,id}=row;
     let decision;
@@ -54,10 +54,12 @@ export async function runGuardAlarm(store,{group,clock,transport,flow,limit=12})
       try { decision=await flow(payload.event); }
       catch { decision={kind:'retry'}; }
     } else {
-      try { decision=await transport(payload.job,group); }
+      try {
+        decision=payload.job?.action==='delete-message'?await transport(payload.job,group):await member(payload.job);
+      }
       catch { decision={kind:'retry'}; }
     }
     store.settle(id,lease,clock(),decision);
   }
-  return store.nextWake(!!transport,!!flow);
+  return store.nextWake(!!transport,!!flow,!!member);
 }
