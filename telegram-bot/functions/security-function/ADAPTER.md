@@ -20,6 +20,16 @@ See [UPSTREAM.md](UPSTREAM.md) for Marie and JoinCaptchaBot attribution. API ref
 
 ## Isolated image candidate
 
-The candidate reuses the existing challenge lifecycle with an in-memory PNG and keyed answer proof. The verifier binds the exact private reply, member, group and token, counts up to three distinct submissions, and clears the proof on every terminal path. The test uses a synthetic renderer response. The Python adapter is not joined to the Worker; no moderation or join permissions changed. Before any rollout, verify the pinned renderer in an isolated runtime, connect it without logging or retaining answers, make state changes atomic across concurrent replies, and supply an administrator-assisted route for members who cannot use the image. There is no measured resistance to automated solvers.
+The candidate reuses the existing challenge lifecycle with an in-memory PNG and keyed answer proof. The verifier binds the exact private reply, member, group and token, counts up to three distinct submissions, and clears the proof on every terminal path. The main suite uses a synthetic renderer response. The separate real-image smoke test generated 640 × 360 PNGs with the pinned renderer, then exercised exact-prompt verification and cleanup planning. All 20 runs passed on Python 3.12.16 and Node 24.22.3; the test did not save or print images or answers. The Python adapter is not joined to the Worker; no moderation or join permissions changed. Before any rollout, connect the renderer without logging or retaining answers, make state changes atomic across concurrent replies, and supply an administrator-assisted route for members who cannot use the image. There is no measured resistance to automated solvers.
 
 Offline suite including the image candidate: `node --test guard.test.mjs guard-image.test.mjs`.
+
+Run the real-image test separately from the dependency-free suite:
+
+```sh
+python3 -m venv /tmp/guard-renderer
+/tmp/guard-renderer/bin/python -m pip install 'multicolorcaptcha==1.2.0' 'Pillow==13.0.0'
+GUARD_FIXTURE_PYTHON=/tmp/guard-renderer/bin/python node --test guard-image-real.test.mjs
+```
+
+Run only the test, not the renderer CLI directly in a logged shell. The test reads renderer output in a bounded private pipe; its reported result never includes the answer or image.
