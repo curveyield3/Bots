@@ -6,7 +6,7 @@ export const BRIDGE = Object.freeze({
   rollup: "0xac3ec15201a21feed4600424ffa36531ac29a9b0"
 });
 const hash = /^0x[0-9a-f]{64}$/i;
-const rpcMethods = new Set(["eth_chainId","eth_blockNumber","eth_getBlockByNumber","eth_getCode","eth_getTransactionReceipt","eth_getTransactionByHash","eth_call"]);
+const rpcMethods = new Set(["eth_chainId","eth_blockNumber","eth_getBlockByNumber","eth_getBlockByHash","eth_getLogs","eth_getCode","eth_getTransactionReceipt","eth_getTransactionByHash","eth_call"]);
 function word(n) {
   if (typeof n !== "bigint" || n < 0n || n >= 2n**256n) throw Error("invalid unsigned index");
   return n.toString(16).padStart(64,"0");
