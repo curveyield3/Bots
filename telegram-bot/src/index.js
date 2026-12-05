@@ -1,3 +1,4 @@
+import {allowUnsolicitedReply} from './ambient-relevance.js';
 import {curatedGroupScope,recordCuratedGroupEvent,currentCuratedGroupEvents,purgeExpiredCuratedGroupEvents} from './group-events.js';
 import {verifySyntheticUserMemory} from './user-memory-canary.js';
 import {selectPrivateMemoryCommand,runPrivateMemoryCommand} from './dm-memory-command.js';
@@ -64,7 +65,10 @@ export async function webhook(r,e,ctx){
     }
     console.info(JSON.stringify({event:'telegram_update_received',kind:u.message?'message':'other',update_id:u.update_id,service,version}));
     const m=u.message;
-    const mode=selectMessage(m,e);
+    let mode=selectMessage(m,e);
+    if(!mode&&ctx&&e.KNOWLEDGE_ACTIVE_GENERATION===refreshRelease.generation&&await allowUnsolicitedReply(e,m,mode)){
+      mode={kind:'ambient',command:null};
+    }
     if(mode&&ctx){
       if(!await reserveUpdate(e.BOT_ID,u.update_id,{origin:new URL(r.url).origin})){console.info(JSON.stringify({event:'telegram_duplicate',service,version}));return json({ok:true});}
       if(m.text.length>runtimeLimits(e).input){
@@ -76,7 +80,7 @@ export async function webhook(r,e,ctx){
         const result=await admitModel(e,m);
         if(result.ok)return result.limits;
         log(result.code,result.code==='rate_limit'?429:503);
-        await reply(e,m,result.code==='rate_limit'?'Too many AI requests just now. Please try again in a minute.':'AI is temporarily unavailable. The basic commands still work.');
+        if(mode.kind!=='ambient')await reply(e,m,result.code==='rate_limit'?'Too many AI requests just now. Please try again in a minute.':'AI is temporarily unavailable. The basic commands still work.');
         return null;
       };
       const isContextQuestion=mode.kind==='reply'&&
@@ -319,13 +323,13 @@ export async function webhook(r,e,ctx){
         ctx.waitUntil(reply(e,m,response).catch(()=>log('telegram_reply_failed',502)));
         return json({ok:true});
       }
-      if((mode.kind==='reply'||mode.kind==='mention')&&e.KNOWLEDGE_ACTIVE_GENERATION===refreshRelease.generation){
+      if((mode.kind==='reply'||mode.kind==='mention'||mode.kind==='ambient')&&e.KNOWLEDGE_ACTIVE_GENERATION===refreshRelease.generation){
         ctx.waitUntil((async()=>{
           try{
             const limits=await grant();if(!limits)return;
             const question=m.text.replaceAll('@'+e.BOT_USERNAME,'').trim();
             const result=await answerKnowledge(e,question,limits.output);
-            await reply(e,m,result.answer);
+            if(mode.kind!=='ambient'||result.sourceCount>0)await reply(e,m,result.answer);
             console.info(JSON.stringify({event:'knowledge_answer',sourceCount:result.sourceCount,modelCalled:result.modelCalled}));
           }catch{log('knowledge_answer_failed',502);}
         })());

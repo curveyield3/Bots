@@ -17,9 +17,11 @@ export default { async fetch(request, env) {
   const message = {chat:{id,type:id>0?'private':'group'},from:{id:11}};
   const scope = await durableMemoryScope(message,{privateGroupId:-11,privateUserId:11,secret:'23'.repeat(32)});
   const chat = env.TELEGRAM_CHAT_STATE.getByName(recentChatObjectName(message));
+  if(task==='ambient-slot')return Response.json(await env.TELEGRAM_CHAT_STATE.getByName('ambient:v1:'+id).reserveAmbientResponse());
   if(task==='group-note-seed'||task==='group-note-read'){
     const scope=await curatedGroupScope({...env,TEST_GROUP_ID:'-11',TELEGRAM_WEBHOOK_SECRET:'42'.repeat(32)},message);
-    if(task==='group-note-seed')return Response.json(await recordCuratedGroupEvent(env.BOT_MEMORY_DB,scope,'knowledge-preview-20261205',now));
+    if(task==='ambient-slot')return Response.json(await env.TELEGRAM_CHAT_STATE.getByName('ambient:v1:'+id).reserveAmbientResponse());
+  if(task==='group-note-seed')return Response.json(await recordCuratedGroupEvent(env.BOT_MEMORY_DB,scope,'knowledge-preview-20261205',now));
     return Response.json(await currentCuratedGroupEvents(env.BOT_MEMORY_DB,scope,now));
   }
   if(task==='consent-canary')return Response.json(await verifySyntheticUserMemory(env.BOT_MEMORY_DB,now));
@@ -57,7 +59,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
     modulesRoot:resolve('src'),
     modules:[
       module('memory-test-fixture.js',fixture),
-      ...['chat-state.js','recent-window.js','memory-scope.js','rolling-summary.js','rolling-summary-canary.js','dm-memory-command.js','user-memory.js','user-memory-canary.js','group-events.js'].map(name=>module(name,readFileSync(resolve('src',name),'utf8')))
+      ...['chat-state.js','recent-window.js','memory-scope.js','rolling-summary.js','rolling-summary-canary.js','dm-memory-command.js','user-memory.js','user-memory-canary.js','group-events.js','ambient-relevance.js'].map(name=>module(name,readFileSync(resolve('src',name),'utf8')))
     ],
     compatibilityDate:'2026-12-01',
     d1Databases:{BOT_MEMORY_DB:'00000000-64c0-4829-a448-59d1f083118a'},
@@ -107,6 +109,9 @@ try {
   assert.equal(await dispatch('dm',11,dmNow+5,'/remember style concise',201),null);
   assert.match(await dispatch('dm',11,dmNow+6,'/memory',206),/Nothing is saved/);
   assert.equal((await db.prepare('SELECT count(*) AS n FROM user_memory').first()).n,0);
+  assert.equal(await dispatch('ambient-slot',-11),true);
+  assert.equal(await dispatch('ambient-slot',-11),false);
+  assert.equal(await dispatch('ambient-slot',-12),true);
   const groupNow=Date.parse('2026-12-05T03:13:00Z');
   assert.equal(await dispatch('group-note-seed',-11,groupNow),true);
   assert.match((await dispatch('group-note-read',-11,groupNow+1000))[0],/45 current public documentation pages/);
