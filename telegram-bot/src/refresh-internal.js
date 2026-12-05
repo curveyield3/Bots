@@ -21,18 +21,20 @@ export async function verifyRefresh(env,release){
  const rows=release.batches.flat();
  const groups=[];
  for(let n=0;n<rows.length;n+=16)groups.push(rows.slice(n,n+16));
- let cursor=0,count=0,failedReads=0;
+ let cursor=0,count=0,failedReads=0; const missing=[];
  await Promise.all(Array.from({length:3},async()=>{
    while(cursor<groups.length){
-     const expected=groups[cursor++];
+     const group=cursor++; const expected=groups[group];
      try{
        const z=await env.VECTORIZE.getByIds(expected.map(x=>x.id));
        const got=new Map((Array.isArray(z)?z:z?.vectors||[]).map(x=>[x.id,x]));
-       count+=expected.filter(x=>{const y=got.get(x.id);return y&&(!y.namespace||y.namespace===release.generation)&&y.metadata?.generation===release.generation&&y.metadata?.version===x.metadata.version&&y.metadata?.sourceId===x.metadata.sourceId;}).length;
-     }catch{failedReads++;}
+       const hitCount=expected.filter(x=>{const y=got.get(x.id);return y&&(!y.namespace||y.namespace===release.generation)&&y.metadata?.generation===release.generation&&y.metadata?.version===x.metadata.version&&y.metadata?.sourceId===x.metadata.sourceId;}).length;
+       count+=hitCount;
+       if(hitCount<expected.length)missing.push((group+1)+': '+hitCount+'/'+expected.length);
+     }catch{failedReads++;missing.push((group+1)+': read failed');}
    }
  }));
- if(count!==rows.length||failedReads)return {count,total:rows.length,searchMatches:0,failedReads,ready:false};
+ if(count!==rows.length||failedReads)return {count,total:rows.length,searchMatches:0,failedReads,missing,ready:false};
  const q=await embedText(env.AI,'How does BoostHub increase yield on supported lockers?');
  const z=await env.VECTORIZE.query(q,{namespace:release.generation,topK:8,returnMetadata:'all'});
  const matched=(z?.matches||[]).filter(x=>x.metadata?.sourceId==='docs:boosthub/five-ways-boosthub-increases-yield'&&x.metadata?.generation===release.generation).length;
