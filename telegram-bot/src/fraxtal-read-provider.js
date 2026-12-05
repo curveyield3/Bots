@@ -1,0 +1,58 @@
+import {contractRegistry} from './contract-registry.js';
+const PROVIDERS=Object.freeze(['https://rpc.frax.com/','https://fraxtal.gateway.tenderly.co/']);
+const CHECKPOINT=Object.freeze({block:'0x2abd747',hash:'0x4393eff3ff022ef0a5c2acd0e0a9d4cc92709fa005807661c1b7006a62456db8'});
+const addressResult=/^0x0{24}([0-9a-f]{40})$/i;
+const timeout=2500;
+let serial=0;
+async function boundedRpc(fetcher,url,method,params) {
+  const ctrl=new AbortController();
+  const deadline=setTimeout(()=>ctrl.abort(),timeout);
+  try {
+    const id=++serial;
+    const response=await fetcher(url,{method:'POST',redirect:'error',signal:ctrl.signal,
+      headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id,method,params})});
+    if(!response.ok)throw Error('rpc_http');
+    const reader=response.body?.getReader();
+    if(!reader)throw Error('rpc_body');
+    let length=0,text='';
+    const decoder=new TextDecoder();
+    for(;;){
+      const {value,done}=await reader.read();
+      if(done)break;
+      length+=value.byteLength;
+      if(length>32768){await reader.cancel();throw Error('rpc_oversize');}
+      text+=decoder.decode(value,{stream:true});
+    }
+    const rpc=JSON.parse(text+decoder.decode());
+    if(rpc?.jsonrpc!=='2.0'||rpc.id!==id||rpc.error||rpc.result===undefined||rpc.result===null)throw Error('rpc_invalid');
+    return rpc.result;
+  }finally{clearTimeout(deadline);}
+}
+async function validateProvider(fetcher,url) {
+  const chain=await boundedRpc(fetcher,url,'eth_chainId',[]);
+  if(chain!=='0xfc')throw Error('rpc_chain_mismatch');
+  const blk=await boundedRpc(fetcher,url,'eth_getBlockByNumber',[CHECKPOINT.block,false]);
+  if(blk?.number!==CHECKPOINT.block||blk.hash!==CHECKPOINT.hash)throw Error('rpc_checkpoint_mismatch');
+}
+export async function verifyFraxtalRpc({fetcher=fetch,onProviderFailure=()=>{}}={}) {
+  for(const url of PROVIDERS){
+    try{await validateProvider(fetcher,url);return {verified:true,chainId:252,block:CHECKPOINT.block,blockHash:CHECKPOINT.hash};}
+    catch{onProviderFailure({event:'fraxtal_read_provider_unavailable'});}
+  }
+  return {verified:false,chainId:252};
+}
+// Stage 4.2 acceptance read only. No caller-selected provider, call data or address.
+export async function readPinnedRegistryAddress(contractId,chainId,viewName,{fetcher=fetch,onProviderFailure=()=>{}}={}){
+  const resolved=contractRegistry.resolve(contractId,chainId,viewName);
+  if(!resolved)return null;
+  for(const url of PROVIDERS){
+    try{
+      await validateProvider(fetcher,url);
+      const raw=await boundedRpc(fetcher,url,'eth_call',[{to:resolved.contract.address,data:resolved.abi.selector},CHECKPOINT.block]);
+      const m=addressResult.exec(raw);
+      if(!m)throw Error('rpc_bad_abi_result');
+      return {chainId:252,contractId,address:'0x'+m[1].toLowerCase(),block:CHECKPOINT.block,blockHash:CHECKPOINT.hash};
+    }catch{onProviderFailure({event:'fraxtal_read_provider_unavailable'});}
+  }
+  return null;
+}

@@ -1,0 +1,48 @@
+[
+  {
+    "status": "active",
+    "deployed_at": "2026-11-16T14:16:59.000Z",
+    "version": "deployment:0x928b96a1c06847d8e8252ee07e75fcdd8be46a8245b65d5d15a3fb08325b0e1a",
+    "name": "CurveYield Markets core",
+    "chain_id": 252,
+    "deprecated_at": null,
+    "evidence": {
+      "block": 44816199,
+      "receipt": "https://fraxscan.com/tx/0x928b96a1c06847d8e8252ee07e75fcdd8be46a8245b65d5d15a3fb08325b0e1a",
+      "block_hash": "0x4393eff3ff022ef0a5c2acd0e0a9d4cc92709fa005807661c1b7006a62456db8"
+    },
+    "contract_id": "fraxtal-curveyield-markets",
+    "deployment_tx": "0x928b96a1c06847d8e8252ee07e75fcdd8be46a8245b65d5d15a3fb08325b0e1a",
+    "address": "0xcce2862aed7f2248063c3dcf6906582166c2b6ca",
+    "abi": [
+      {
+        "selector": "0x8da5cb5b",
+        "name": "owner"
+      }
+    ],
+    "role": "market_core"
+  },
+  {
+    "status": "active",
+    "deployed_at": "2026-11-30T02:20:01.000Z",
+    "version": "deployment:0xef7ce2e87528df0378bff74461823db98d33329b3098de18407d208b9913df1d",
+    "name": "CurveYield Adaptive Curve IRM",
+    "chain_id": 252,
+    "deprecated_at": null,
+    "evidence": {
+      "block": 44816199,
+      "receipt": "https://fraxscan.com/tx/0xef7ce2e87528df0378bff74461823db98d33329b3098de18407d208b9913df1d",
+      "block_hash": "0x4393eff3ff022ef0a5c2acd0e0a9d4cc92709fa005807661c1b7006a62456db8"
+    },
+    "contract_id": "fraxtal-curveyield-adaptive-irm",
+    "deployment_tx": "0xef7ce2e87528df0378bff74461823db98d33329b3098de18407d208b9913df1d",
+    "address": "0xf908a90a9e9a8e904ee884b82521e34996316373",
+    "abi": [
+      {
+        "selector": "0x3acb5624",
+        "name": "MORPHO"
+      }
+    ],
+    "role": "interest_rate_model"
+  }
+]

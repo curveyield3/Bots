@@ -1,0 +1,4 @@
+# Phase 4 read-only prototype
+Stage 4.1 pins two evidenced Fraxtal contracts, their exact current roles, deployment receipts and one read-only selector each. The target resolver never accepts raw addresses or writes.
+Stage 4.2 verifies chain ID 252 and the hash of block 44,816,199 before reading; timeouts, provider failover and response-size bounds fail closed. Fraxtal public RPC plus the published Tenderly backup are allowlisted; no API key is required. Main endpoint was tested; fallback was exercised with mocks.
+Stages 4.3–4.4 expose just one local prototype tool, get_protocol_configuration. It returns the evidenced value, block and provenance, clearly labeled as a pinned reading rather than live. The two proof getters were checked against Fraxtal RPC and a second independent client. The tool is not wired to Telegram or the model and does not alter production. No live APY or wallet lookups. More protocol read tools require verified sources and per-tool evidence.
