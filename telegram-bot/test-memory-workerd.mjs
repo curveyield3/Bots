@@ -10,12 +10,18 @@ import { compileRollingSummary, saveRollingSummary, readRollingTopics, resolveTo
 import { simulatePrivateRollingSummary } from './rolling-summary-canary.js';
 import { selectPrivateMemoryCommand, runPrivateMemoryCommand } from './dm-memory-command.js';
 import { verifySyntheticUserMemory } from './user-memory-canary.js';
+import { curatedGroupScope,recordCuratedGroupEvent,currentCuratedGroupEvents } from './group-events.js';
 export { TelegramChatState };
 export default { async fetch(request, env) {
   const { task, id, now, text, updateId } = await request.json();
   const message = {chat:{id,type:id>0?'private':'group'},from:{id:11}};
   const scope = await durableMemoryScope(message,{privateGroupId:-11,privateUserId:11,secret:'23'.repeat(32)});
   const chat = env.TELEGRAM_CHAT_STATE.getByName(recentChatObjectName(message));
+  if(task==='group-note-seed'||task==='group-note-read'){
+    const scope=await curatedGroupScope({...env,TEST_GROUP_ID:'-11',TELEGRAM_WEBHOOK_SECRET:'42'.repeat(32)},message);
+    if(task==='group-note-seed')return Response.json(await recordCuratedGroupEvent(env.BOT_MEMORY_DB,scope,'knowledge-preview-20261205',now));
+    return Response.json(await currentCuratedGroupEvents(env.BOT_MEMORY_DB,scope,now));
+  }
   if(task==='consent-canary')return Response.json(await verifySyntheticUserMemory(env.BOT_MEMORY_DB,now));
   if(task==='dm'){
     const config={...env,MEMORY_DM_PREVIEW_OWNER:'11',TELEGRAM_MEMORY_SCOPE_SEED:'b2'.repeat(32)};
@@ -33,9 +39,11 @@ export default { async fetch(request, env) {
       await chat.addTurn(question,'Public docs and a synthetic private marker');
   }
   if (task==='roll') {
-    const summary=compileRollingSummary(await chat.recent(),now);
+    const recent=await chat.recent();
+    const snapshotNow=Math.max(now,Date.now(),recent.at(-1)?.timestamp??0);
+    const summary=compileRollingSummary(recent,snapshotNow);
     if (!summary) return Response.json({saved:false});
-    return Response.json({saved:await saveRollingSummary(env.BOT_MEMORY_DB,scope,summary,now),expires:summary.expires});
+    return Response.json({saved:await saveRollingSummary(env.BOT_MEMORY_DB,scope,summary,snapshotNow),expires:summary.expires,snapshotNow});
   }
   if (task==='purge') await purgeExpiredSummary(env.BOT_MEMORY_DB,scope,now);
   const tags=await readRollingTopics(env.BOT_MEMORY_DB,scope,now);
@@ -49,7 +57,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
     modulesRoot:resolve('src'),
     modules:[
       module('memory-test-fixture.js',fixture),
-      ...['chat-state.js','recent-window.js','memory-scope.js','rolling-summary.js','rolling-summary-canary.js','dm-memory-command.js','user-memory.js','user-memory-canary.js'].map(name=>module(name,readFileSync(resolve('src',name),'utf8')))
+      ...['chat-state.js','recent-window.js','memory-scope.js','rolling-summary.js','rolling-summary-canary.js','dm-memory-command.js','user-memory.js','user-memory-canary.js','group-events.js'].map(name=>module(name,readFileSync(resolve('src',name),'utf8')))
     ],
     compatibilityDate:'2026-12-01',
     d1Databases:{BOT_MEMORY_DB:'00000000-64c0-4829-a448-59d1f083118a'},
@@ -78,7 +86,7 @@ try {
   await dispatch('seed',-11);
   const result=await dispatch('roll',-11);
   assert.equal(result.saved,true);
-  assert.equal((await dispatch('read',-11)).question,'BoostHub: What about its lockers?');
+  assert.equal((await dispatch('read',-11,result.snapshotNow)).question,'BoostHub: What about its lockers?');
   assert.equal((await dispatch('read',-11)).recentCount,8);
   assert.deepEqual((await dispatch('read',-12)).topics,[]);
   assert.equal((await dispatch('read',-12)).recentCount,0);
@@ -99,5 +107,10 @@ try {
   assert.equal(await dispatch('dm',11,dmNow+5,'/remember style concise',201),null);
   assert.match(await dispatch('dm',11,dmNow+6,'/memory',206),/Nothing is saved/);
   assert.equal((await db.prepare('SELECT count(*) AS n FROM user_memory').first()).n,0);
-  console.log('Workerd D1 + SQLite DO: prompt grounding, chat isolation, transcript exclusion, and purge verified');
+  const groupNow=Date.parse('2026-12-05T03:13:00Z');
+  assert.equal(await dispatch('group-note-seed',-11,groupNow),true);
+  assert.match((await dispatch('group-note-read',-11,groupNow+1000))[0],/45 current public documentation pages/);
+  assert.deepEqual(await dispatch('group-note-read',-12,groupNow+1000),[]);
+  assert.deepEqual(await dispatch('group-note-read',11,groupNow+1000),[]);
+  console.log('Workerd D1 + SQLite DO: private memory and previously recorded group announcement passed');
 } finally { await mf.dispose(); }

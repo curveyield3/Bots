@@ -1,3 +1,4 @@
+import {curatedGroupScope,recordCuratedGroupEvent,currentCuratedGroupEvents,purgeExpiredCuratedGroupEvents} from './group-events.js';
 import {verifySyntheticUserMemory} from './user-memory-canary.js';
 import {selectPrivateMemoryCommand,runPrivateMemoryCommand} from './dm-memory-command.js';
 import {simulatePrivateRollingSummary} from './rolling-summary-canary.js';
@@ -265,6 +266,27 @@ export async function webhook(r,e,ctx){
             log('user_memory_unavailable',503);
             await reply(e,m,'I couldn’t verify that memory command. Please try again.');
           }
+        })());
+        return json({ok:true});
+      }
+      const groupEventCommand=mode.kind==='command'&&normalized.match(/^\/status@[A-Za-z0-9_]+\s+(qa-group-notes-seed|group-notes)$/i)?.[1]?.toLowerCase();
+      if(groupEventCommand){
+        ctx.waitUntil((async()=>{
+          try{
+            if(!await confirmedPrivatePair(e,m)||typeof e.BOT_MEMORY_DB?.prepare!=='function')return;
+            if(typeof e.USER_RATE_LIMITER?.limit!=='function'||!(await e.USER_RATE_LIMITER.limit({key:'group-history:'+String(m.from.id)}))?.success)return;
+            const scope=await curatedGroupScope(e,m);
+            if(!scope)return;
+            const db=e.BOT_MEMORY_DB;
+            await purgeExpiredCuratedGroupEvents(db);
+            if(groupEventCommand==='qa-group-notes-seed'){
+              const stored=await recordCuratedGroupEvent(db,scope,'knowledge-preview-20261205');
+              await reply(e,m,stored?'The verified documentation preview announcement was added to this private group’s notes.':'No current announcement is available to add.');
+            }else{
+              const notes=await currentCuratedGroupEvents(db,scope);
+              await reply(e,m,notes.length?'Recent approved group notes:\n'+notes.join('\n\n'):'No current approved notes are stored for this group.');
+            }
+          }catch{log('private_group_notes_failure',503);await reply(e,m,'Private group notes are temporarily unavailable.');}
         })());
         return json({ok:true});
       }
