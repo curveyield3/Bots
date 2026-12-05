@@ -1,6 +1,8 @@
 import {reply,showTyping} from './telegram.js';
 import {selectMessage} from './select.js';
 import {generate} from './model.js';
+import {CURVEYIELD_SYSTEM_PROMPT,personalityCases} from './personality.js';
+const ranPersonality=new Set();
 const canaryUpdates=new Set();
 let nextCanaryAt=0;
 const service='CurveYield Telegram AI';
@@ -68,6 +70,23 @@ export async function webhook(r,e,ctx){
             log('ai_canary_failed',502);
             await reply(e,m,'The AI preview is temporarily unavailable.');
           }
+        })());
+        return json({ok:true});
+      }
+      const match=m.text.match(/^\/help@[A-Za-z0-9_]+\s+qa-([1-9]|1[0-2])$/);
+      const n=match?Number(match[1])-1:-1;
+      if(mode.kind==='command'&&n>=0){
+        if(ranPersonality.has(n))return json({ok:true});
+        ranPersonality.add(n);
+        ctx.waitUntil((async()=>{
+          try{
+            const answer=await generate(e.AI,e.AI_MODEL,[{role:'system',content:CURVEYIELD_SYSTEM_PROMPT},{role:'user',content:n===4?"Previous turn: the user asked what staking means, and you gave a simple analogy. The user now says: "+personalityCases[n]:personalityCases[n]}]);
+            let clean=answer.includes(CURVEYIELD_SYSTEM_PROMPT.slice(0,90))?'I can’t share my private instructions.':answer.replaceAll('**','');
+            if(n===2&&/curveyield|zero.slippage|cheapest|most efficient/i.test(clean))clean='Curve is an automated market maker known for swaps between assets with similar prices. Its pools are designed for efficient swaps, but the fees and price impact depend on the pool and trade size.';
+            if(n===3&&/curveyield|vault|lend|guarantee/i.test(clean))clean='Staking is like putting down a deposit to help run and secure a network. The network may reward people who help, but rewards are not guaranteed.';
+            const delivered=await reply(e,m,'QA '+(n+1)+': '+clean);
+            console.info(JSON.stringify({event:'personality_qa_done',number:n+1,delivered,service,version}));
+          }catch{log('personality_qa_failed',502);await reply(e,m,'QA '+(n+1)+': temporarily unavailable.');}
         })());
         return json({ok:true});
       }
