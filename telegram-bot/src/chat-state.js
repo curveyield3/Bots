@@ -4,6 +4,7 @@ import {DurableObject} from 'cloudflare:workers';
 import {createRecentWindow,recentWindowRetentionMs} from './recent-window.js';
 import {heartbeatObject,setHeartbeatAlarm,runHeartbeatAlarm} from './scheduled-heartbeat.js';
 import {sampleFrontendAlarm} from './frontend-monitor.js';
+import {sampleFraxtalRpcAlarm} from './rpc-monitor.js';
 export class TelegramChatState extends DurableObject {
   constructor(ctx,env){
     super(ctx,env);
@@ -25,7 +26,7 @@ export class TelegramChatState extends DurableObject {
   async alarm(){
     if(this.ctx.id.name===heartbeatObject){
       const now=Date.now();
-      if(await runHeartbeatAlarm(this.ctx.storage,now))await sampleFrontendAlarm(this.ctx.storage,now);
+      if(await runHeartbeatAlarm(this.ctx.storage,now))await Promise.all([sampleFrontendAlarm(this.ctx.storage,now),sampleFraxtalRpcAlarm(this.ctx.storage,now)]);
       return;
     }
     const oldest=this.window.purge();

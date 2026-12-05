@@ -1,43 +1,6 @@
 import {contractRegistry} from './contract-registry.js';
-const PROVIDERS=Object.freeze(['https://rpc.frax.com/','https://fraxtal.gateway.tenderly.co/']);
-const CHECKPOINT=Object.freeze({block:'0x2abd747',hash:'0x4393eff3ff022ef0a5c2acd0e0a9d4cc92709fa005807661c1b7006a62456db8'});
+import {PROVIDERS,CHECKPOINT,boundedRpc,validateProvider} from './fraxtal-rpc-transport.js';
 const addressResult=/^0x0{24}([0-9a-f]{40})$/i;
-const timeout=2500;
-let serial=0;
-async function boundedRpc(fetcher,url,method,params) {
-  const ctrl=new AbortController();
-  const deadline=setTimeout(()=>ctrl.abort(),timeout);
-  // A transaction can include sizable calldata even though the reply never includes it.
-  const byteLimit=method==='eth_getTransactionByHash'?131072:32768;
-  try {
-    const id=++serial;
-    // Workerd requires a compatibility flag for redirect:'error'. Manual plus
-    // a non-2xx check rejects redirects without following or leaking the hash.
-    const response=await fetcher(url,{method:'POST',redirect:'manual',signal:ctrl.signal,
-      headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id,method,params})});
-    if(!response.ok)throw Error('rpc_http');
-    const reader=response.body?.getReader();
-    if(!reader)throw Error('rpc_body');
-    let length=0,text='';
-    const decoder=new TextDecoder();
-    for(;;){
-      const {value,done}=await reader.read();
-      if(done)break;
-      length+=value.byteLength;
-      if(length>byteLimit){await reader.cancel();throw Error('rpc_oversize');}
-      text+=decoder.decode(value,{stream:true});
-    }
-    const rpc=JSON.parse(text+decoder.decode());
-    if(rpc?.jsonrpc!=='2.0'||rpc.id!==id||rpc.error||rpc.result===undefined||rpc.result===null)throw Error('rpc_invalid');
-    return rpc.result;
-  }finally{clearTimeout(deadline);}
-}
-async function validateProvider(fetcher,url) {
-  const chain=await boundedRpc(fetcher,url,'eth_chainId',[]);
-  if(chain!=='0xfc')throw Error('rpc_chain_mismatch');
-  const blk=await boundedRpc(fetcher,url,'eth_getBlockByNumber',[CHECKPOINT.block,false]);
-  if(blk?.number!==CHECKPOINT.block||blk.hash!==CHECKPOINT.hash)throw Error('rpc_checkpoint_mismatch');
-}
 export async function verifyFraxtalRpc({fetcher=fetch,onProviderFailure=()=>{}}={}) {
   for(const url of PROVIDERS){
     try{await validateProvider(fetcher,url);return {verified:true,chainId:252,block:CHECKPOINT.block,blockHash:CHECKPOINT.hash};}

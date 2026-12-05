@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {CHECKPOINT,probeFraxtalRpc} from './src/fraxtal-rpc-transport.js';
+import {sampleFraxtalRpcAlarm} from './src/rpc-monitor.js';
+const now=Date.parse('2026-12-05T05:20:00Z');const h=(n)=>'0x'+n.toString(16);
+const fixture=({chain='0xfc',checkpoint=CHECKPOINT.hash,age=5,number='0x2abd748',status=200}={})=>({now:()=>now,fetcher:async(u,o)=>{
+  assert.equal(u,'https://rpc.frax.com/');assert.equal(o.redirect,'manual');const req=JSON.parse(o.body);
+  const result=req.method==='eth_chainId'?chain:req.params[0]===CHECKPOINT.block?{number:CHECKPOINT.block,hash:checkpoint}:{number,hash:CHECKPOINT.hash,timestamp:h(now/1000-age)};
+  return Response.json({jsonrpc:'2.0',id:req.id,result},{status});
+}});
+assert.equal((await probeFraxtalRpc(fixture())).reason,'fresh_head');
+assert.equal((await probeFraxtalRpc(fixture({chain:'0x1'}))).reason,'wrong_chain');
+assert.equal((await probeFraxtalRpc(fixture({checkpoint:'0x'+'3'.repeat(64)}))).reason,'wrong_checkpoint');
+assert.equal((await probeFraxtalRpc(fixture({age:601}))).reason,'stale_head');
+assert.equal((await probeFraxtalRpc(fixture({age:-61}))).reason,'clock_mismatch');
+assert.equal((await probeFraxtalRpc(fixture({number:'0x1'}))).reason,'invalid_head');
+assert.equal((await probeFraxtalRpc(fixture({status:503}))).reason,'unavailable');
+const state=new Map(),logs=[],storage={get:async k=>state.get(k),put:async(k,v)=>state.set(k,v)};
+const opts={probe:()=>probeFraxtalRpc(fixture()),log:s=>logs.push(JSON.parse(s))};
+assert(await sampleFraxtalRpcAlarm(storage,now,opts));assert.equal(await sampleFraxtalRpcAlarm(storage,now+1,opts),false);
+assert(await sampleFraxtalRpcAlarm(storage,now+600000,opts));assert.equal(logs.at(-1).state,'healthy');
+console.log('RPC monitor: wrong chain/checkpoint, stale or malformed head, unavailability and slot dedup verified');
