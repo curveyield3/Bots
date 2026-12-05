@@ -10,6 +10,8 @@ This checkpoint is shadow-only. It does not connect to the public Telegram API o
 
 Moderation intake is a separate opt-in fixture. It accepts only the configured supergroup and normalizes text, captions and edits into keyed fingerprints without retaining raw content or links. Verified synthetic evidence is bound to the exact message revision, group and actor. The reducer logs proposals for confirmed scams, support impersonation, DM solicitation, external promotion and flooding without issuing a moderation operation. A separate fixture verifies the 3-in-7-days and 5-in-30-days rules using applied mute receipts only. This checkpoint is **not** a production classifier or Telegram moderation transport.
 
-Offline verification: `node --test guard.test.mjs guard-moderation.test.mjs`. This runs the policy, ingress, cleanup, end-to-end flow and member-action fixture suite.
+The offline evidence extractor and replay corpus model exact configured scam destinations, explicit identity or unauthorized support claims, targeted DM solicitation and external promotion. The fixtures supply role, policy and relationship attestations. Missing relationship evidence is not evidence of no relationship. Quotes, forwards and reports are not treated as the sender's own solicitation. Rules cover a narrow English-language sample and do not identify every scam or promotion. Message text and destinations stay in the test process; only scoped evidence and keyed fingerprints reach the policy reducer. This extractor is not imported by the Worker.
+
+Offline verification: `node --test guard.test.mjs guard-evidence.test.mjs`. This runs the policy, ingress, cleanup, end-to-end flow, member-action fixtures and synthetic moderation replays.
 
 See [UPSTREAM.md](UPSTREAM.md) for Marie and JoinCaptchaBot attribution. API references: [Telegram](https://core.telegram.org/bots/api), [Cloudflare alarms](https://developers.cloudflare.com/durable-objects/api/alarms/).
