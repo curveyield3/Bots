@@ -26,6 +26,7 @@ function fixture({pilot=true}={}){
           assert.equal(JSON.parse(body).message.chat.id,Number(DAO));return new Response(null,{status:204});
         }
         if(path==='/rollout-status')return Response.json({mode:'pilot',delivery:{count:1}});
+        if(path==='/captcha-update')return new Response(null,{status:204});
         throw Error('Unexpected route');
       }};
     }}};
@@ -60,4 +61,21 @@ test('engage readiness is read-only and requires its own community key',async()=
   assert.deepEqual(f.hits,[]);
   assert.equal((await worker.fetch(new Request(url,{headers:{'X-Community-Key':'c'.repeat(40)}}),f.env)).status,200);
   assert.deepEqual(f.hits,['/rollout-status']);
+});
+test('CAPTCHA staging dispatches only a consenting numeric account from the configured DAO',async()=>{
+  const f=fixture(); const id=40001; const human={id,is_bot:false};
+  f.env.YABADABO_CAPTCHA_MODE='consented-canary';
+  f.env.YABADABO_CAPTCHA_TEST_USERS=String(id);
+  const join=(uid=id,chat=DAO)=>({update_id:43,chat_member:{chat:{id:Number(chat),type:'supergroup'},
+    date:Math.floor(Date.now()/1000),old_chat_member:{status:'left',user:{...human,id:uid}},
+    new_chat_member:{status:'member',user:{...human,id:uid}}}});
+  assert.equal((await worker.fetch(send(join(id), 'z'.repeat(40)),f.env)).status,401);
+  for(const u of [join(id+1),join(id,'-1001234567890')])
+    assert.equal((await worker.fetch(send(u),f.env)).status,204);
+  assert.equal(f.hits.includes('/captcha-update'),false);
+  assert.equal((await worker.fetch(send(join()),f.env)).status,204);
+  assert.equal(f.hits.filter(p=>p==='/captcha-update').length,1);
+  f.env.YABADABO_CAPTCHA_MODE='off'; f.hits.length=0;
+  assert.equal((await worker.fetch(send(join()),f.env)).status,204);
+  assert.equal(f.hits.includes('/captcha-update'),false);
 });

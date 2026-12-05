@@ -69,10 +69,14 @@ export class CommunityFAQ {
     return this.sql.exec("UPDATE community_faq_queue SET state='answered' WHERE message=? AND actor<>? AND actor=? AND topic=? AND state='pending'",
       reply.message_id,m.from.id,reply.from?.id??0,m.message_thread_id??0).rowsWritten===1;
   }
-  async arm(){
-    if(!this.schedule)return;
+  nextWake(){
+    if(!this.schedule)return null;
     const row=this.sql.exec("SELECT min(due) AS due FROM community_faq_queue WHERE state='pending'").toArray()[0];
-    if(Number.isSafeInteger(row?.due))await this.storage.setAlarm(Math.max(this.clock()*1000+100,row.due*1000));
+    return Number.isSafeInteger(row?.due)?row.due:null;
+  }
+  async arm(){
+    const due=this.nextWake();
+    if(due!==null)await this.storage.setAlarm(Math.max(this.clock()*1000+100,due*1000));
   }
   async alarm(){
     const now=this.clock();

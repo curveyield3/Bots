@@ -1,14 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Separate integration candidate. The live observer entry point is untouched.
 import observer,{YabadabaObserver as Observer} from './yabadabo-live-worker.mjs';
-import {boundedJson,secretMatches} from './telegram-ingress.mjs';
+import {boundedJson,secretMatches,normalizeUpdate} from './telegram-ingress.mjs';
 import {telegramClient} from './yabadabo-telegram-adapter.mjs';
 import {DAO,BOT,WEBHOOK,YabadaboRollout,scopedHumanUpdate,inspectTelegram} from './yabadabo-rollout.mjs';
 
 import {PublicIntro} from './guard-public-intro.mjs';
 import {CommunityFAQ} from './guard-community.mjs';
+import {canaryUsers,telegramGuardCanary} from './guard-telegram-canary.mjs';
+import {privateCaptchaEvent} from './guard-telegram-image-flow.mjs';
 
 const now=()=>Math.floor(Date.now()/1000);
+const canarySet=env=>canaryUsers(env.YABADABO_CAPTCHA_MODE,env.YABADABO_CAPTCHA_TEST_USERS);
+function canaryUpdate(update,env){
+  const ids=canarySet(env);
+  if(!ids.size)return false;
+  const ts=now(),event=update?.chat_member?normalizeUpdate(update,DAO,ts):privateCaptchaEvent(update,ts);
+  if(event)return ids.has(event.user);
+  return scopedHumanUpdate(update,ts)&&ids.has(String(update?.message?.from?.id));
+}
 const reply=(obj,status=200)=>Response.json(obj,{status,headers:{'Cache-Control':'no-store'}});
 function policy(env){
   try{
@@ -32,6 +42,9 @@ export class YabadabaObserver extends Observer {
       // Deliberate release lock. The engagement mode is limited to the one intro thread.
       // A production CAPTCHA, access reconciler and operator rollback are still required.
       mode:['pilot','engage'].includes(env.YABADABO_ROLLOUT_MODE)?'pilot':'observe',policy:policy(env)});
+    this.canary=telegramGuardCanary(this.rollout.store,{clock:now,token:env.YABADABO_BOT_TOKEN,call,
+      flag:env.YABADABO_CAPTCHA_MODE,allowlist:env.YABADABO_CAPTCHA_TEST_USERS,
+      secret:typeof env.YABADABO_CAPTCHA_KEY==='string'?new TextEncoder().encode(env.YABADABO_CAPTCHA_KEY):null});
   }
   async fetch(request){
     const u=new URL(request.url);
@@ -39,9 +52,18 @@ export class YabadabaObserver extends Observer {
     if(u.pathname==='/rollout-status'&&request.method==='GET'){
       const connection=this.connection();
       if(connection.bot!==BOT)return reply({mode:'observe',registered:false},503);
-      return reply({...await this.rollout.status(),introduction:this.intro.status()});
+      const call=telegramClient(this.env.YABADABO_BOT_TOKEN);
+      const hook=call?await call('getWebhookInfo'):null;
+      return reply({...await this.rollout.status(),introduction:this.intro.status(),captchaCanaryConfigured:!!this.canary,
+        membershipDelivery:hook?.kind==='ok'&&hook.value?.url===WEBHOOK&&hook.value.allowed_updates?.includes('chat_member')===true});
     }
     if(u.pathname==='/community-start'&&request.method==='POST')return reply(await this.intro.start());
+    if(u.pathname==='/captcha-update'&&request.method==='POST'){
+      if(!this.canary||this.connection().bot!==BOT)return new Response(null,{status:204});
+      const update=await boundedJson(request);
+      if(canaryUpdate(update,this.env)){await this.canary.observe(update);await this.armCanary();}
+      return new Response(null,{status:204});
+    }
     if(u.pathname==='/rollout-update'&&request.method==='POST'){
       if(this.connection().bot!==BOT)return reply({ok:false},503);
       const update=await boundedJson(request);
@@ -49,12 +71,22 @@ export class YabadabaObserver extends Observer {
       if(this.env.YABADABO_ROLLOUT_MODE==='engage'){
         const introHandled=this.intro.status().length&&await this.intro.observe(update);
         if(!introHandled)await this.faq.observe(update);
+        if(this.canary)await this.armCanary();
       }
       return new Response(null,{status:204});
     }
     return super.fetch(request);
   }
-  async alarm(){await this.rollout.alarm();await this.faq.alarm();}
+  async armCanary(){
+    if(!this.canary)return;
+    const due=[this.faq.nextWake(),this.canary.nextWake()].filter(Number.isFinite);
+    if(due.length)await this.ctx.storage.setAlarm(Math.max(now()*1000+100,Math.min(...due)*1000));
+  }
+  async alarm(){
+    if(!this.canary)await this.rollout.alarm();
+    await this.faq.alarm();
+    if(this.canary){const due=await this.canary.tick();if(due!==null)await this.armCanary();}
+  }
 }
 export default {async fetch(request,env,ctx){
   const url=new URL(request.url);
@@ -81,7 +113,13 @@ export default {async fetch(request,env,ctx){
   if(!update)return reply({ok:false},400);
   const body=JSON.stringify(update);
   const seen=await observer.fetch(new Request(request.url,{method:'POST',headers:request.headers,body}),env);
-  if(seen.status!==204||!scopedHumanUpdate(update,now()))return seen;
+  if(seen.status!==204)return seen;
+  if(canaryUpdate(update,env)){
+    const verified=await stub.fetch('https://yabadabo.internal/captcha-update',{
+      method:'POST',headers:{'Content-Type':'application/json'},body});
+    if(verified.status!==204)return reply({ok:false},503);
+  }
+  if(!scopedHumanUpdate(update,now()))return seen;
   const delivered=await stub.fetch('https://yabadabo.internal/rollout-update',{
     method:'POST',headers:{'Content-Type':'application/json'},body});
   return delivered.status===204?seen:reply({ok:false},503);
