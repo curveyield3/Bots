@@ -1,0 +1,13 @@
+export async function generate(ai,model,messages,{maxTokens=384,timeoutMs=15000}={}){
+  let timer;
+  if(model!=='@cf/zai-org/glm-4.7-flash'||typeof ai?.run!=='function')throw Error('model_unavailable');
+  if(!Array.isArray(messages)||messages.length!==2||messages[0]?.role!=='system'||messages[1]?.role!=='user'||messages.some(m=>typeof m.content!=='string'||!m.content.trim()||m.content.length>3000))throw Error('invalid_messages');
+  if(!Number.isSafeInteger(maxTokens)||maxTokens<16||maxTokens>512||!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>16000)throw Error('unsafe_model_limits');
+  try{
+    const watchdog=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('inference_timeout')),timeoutMs);});
+    const response=await Promise.race([Promise.resolve().then(()=>ai.run(model,{messages,max_completion_tokens:maxTokens,temperature:0.25,stream:false,chat_template_kwargs:{enable_thinking:false}})),watchdog]);
+    const answer=response?.response??response?.choices?.[0]?.message?.content??response?.result?.response;
+    if(typeof answer!=='string'||!answer.trim())throw Error('empty_model_response');
+    return answer.trim().slice(0,3500);
+  }finally{clearTimeout(timer);}
+}

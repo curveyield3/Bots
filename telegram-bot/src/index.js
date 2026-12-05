@@ -1,4 +1,8 @@
-import {reply} from './telegram.js';
+import {reply,showTyping} from './telegram.js';
+import {selectMessage} from './select.js';
+import {generate} from './model.js';
+const canaryUpdates=new Set();
+let nextCanaryAt=0;
 const service='CurveYield Telegram AI';
 const version='v1';
 const secretHeader='x-telegram-bot-api-secret-token';
@@ -43,8 +47,33 @@ export async function webhook(r,e,ctx){
     }
     console.info(JSON.stringify({event:'telegram_update_received',kind:u.message?'message':'other',update_id:u.update_id,service,version}));
     const m=u.message;
-    if(ctx&&m?.chat?.type==='private'&&Number.isSafeInteger(m.chat.id)&&Number.isSafeInteger(m.message_id)&&m.from?.is_bot===false&&m.text==='/cy_stage17_check_99029'){
-      ctx.waitUntil(reply(e,m,'CurveYield AI is connected. This is a fixed reply test; AI is not enabled yet.').catch(()=>log('telegram_reply_failed',502)));
+    const mode=selectMessage(m,e);
+    if(mode&&ctx){
+      const question='What is CurveYield? Answer in one short sentence using no figures.';
+      const canary=m.chat.type!=='private'&&mode.kind==='reply'&&m.text===question;
+      if(canary){
+        // Preview only: group allowlist, exact trigger, and local cooldown.
+        // Public model access is forbidden before durable deduplication and budgets.
+        if(Date.now()<nextCanaryAt||canaryUpdates.has(u.update_id))return json({ok:true});
+        nextCanaryAt=Date.now()+60000;
+        if(canaryUpdates.size>=64)canaryUpdates.clear();
+        canaryUpdates.add(u.update_id);
+        ctx.waitUntil((async()=>{
+          try{
+            await showTyping(e,m);
+            const answer=await generate(e.AI,e.AI_MODEL,[{role:'system',content:'You are testing CurveYield AI. CurveYield is a DeFi protocol with tools for vaults, lending markets, and a decentralized exchange. Answer briefly using only this information; do not recommend investments.'},{role:'user',content:question}]);
+            const delivered=await reply(e,m,answer);
+            console.info(JSON.stringify({event:'ai_canary_completed',delivered,service,version}));
+          }catch{
+            log('ai_canary_failed',502);
+            await reply(e,m,'The AI preview is temporarily unavailable.');
+          }
+        })());
+        return json({ok:true});
+      }
+      const privateProbe=mode.kind==='private'&&m.text==='CurveYield private routing check';
+      const groupProbe=mode.kind!=='private';
+      if(privateProbe||groupProbe)ctx.waitUntil(reply(e,m,'Routing verified: '+mode.kind+'. AI is not enabled yet.').catch(()=>log('telegram_reply_failed',502)));
     }
     return json({ok:true});
   }catch{log('webhook_rejected',400);return json({error:'malformed_json'},400);}
