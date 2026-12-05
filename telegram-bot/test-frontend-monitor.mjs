@@ -3,6 +3,7 @@ import {checkPublicFrontend,updateFrontendMonitor,sampleFrontendAlarm} from './s
 const html=(body,status=200)=>new Response(body,{status,headers:{'content-type':'text/html; charset=utf-8'}});
 const first=await checkPublicFrontend({fetcher:async(url,request)=>{assert.equal(url,'https://curveyield.com/');assert.equal(request.redirect,'manual');return html('<html><title>CurveYield - More Yield</title></html>');}});
 assert.deepEqual(first,{ok:true,reason:'expected_title'});
+assert.equal((await checkPublicFrontend({fetcher:async()=>html('<title>CurveYield \u2014 More Yield</title>')})).ok,true);
 assert.equal((await checkPublicFrontend({fetcher:async()=>html('proxy error',503)})).reason,'http_status');
 assert.equal((await checkPublicFrontend({fetcher:async()=>html('<title>Lookalike</title>')})).reason,'title_missing');
 assert.equal((await checkPublicFrontend({fetcher:async()=>html(' '.repeat(8192)+'<title>CurveYield - More Yield</title>')})).reason,'title_missing');

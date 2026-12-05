@@ -1,5 +1,5 @@
 const endpoint='https://curveyield.com/';
-const title=/<title>\s*CurveYield\s*-\s*More Yield\s*<\/title>/i;
+const title=/<title>\s*CurveYield\s*(?:[-\u2013\u2014]|&[mn]dash;|&#(?:8211|8212);)\s*More Yield\s*<\/title>/i;
 
 // Stage 5.2 first monitor. Only this public endpoint; do not follow redirects.
 export async function checkPublicFrontend({fetcher=(...args)=>fetch(...args),timeoutMs=4000}={}){
