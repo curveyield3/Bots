@@ -1,3 +1,4 @@
+import {isActiveReleaseMatch} from './release-source-proof.js';
 import registry from '../knowledge/sources.json' with {type:'json'};
 import pilotChunks from '../knowledge/pilot-chunks.json' with {type:'json'};
 import {embedText} from './vector-smoke.js';
@@ -21,7 +22,7 @@ export async function answerKnowledge(env,question,maxTokens=384){
   try{
     const q=await embedText(env.AI,question);
     const r=await env.VECTORIZE.query(q,{namespace,topK:5,returnMetadata:'all'});
-    hits=(r?.matches||[]).filter(x=>trusted(x)&&(namespace===pilotNamespace||x.metadata.generation===namespace));
+    hits=(r?.matches||[]).filter(x=>trusted(x)&&(namespace===pilotNamespace||isActiveReleaseMatch(x,namespace)));
     // A narrowly scoped lexical fallback for the approved, already indexed pilot
     // handles named-feature comparisons when the semantic score is too low.
     if(namespace===pilotNamespace&&!hits.length&&/\bboosthub\b/i.test(question)&&/\b(?:boost|compound\w*|locker\w*|reward\w*)\b/i.test(question)&&typeof env.VECTORIZE.getByIds==='function'){

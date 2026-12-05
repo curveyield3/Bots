@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import app from './src/index.js';
 import release from './.wrangler/knowledge-refresh/release.json' with {type:'json'};
 import chunks from './knowledge/pilot-chunks.json' with {type:'json'};
-const source=chunks[0];const originalFetch=globalThis.fetch, originalLog=console.info;
+const source=release.batches.flat().find(x=>x.metadata.sourceId===chunks[0].metadata.sourceId);const originalFetch=globalThis.fetch, originalLog=console.info;
 const outbound=[], logs=[];let failDelivery=false, outage=false, models=0;
 const env={PUBLIC_DOCS_QA:'1',KNOWLEDGE_ACTIVE_GENERATION:release.generation,
  TELEGRAM_WEBHOOK_SECRET:'local-delivery-fixture-secret', TELEGRAM_BOT_TOKEN:'2345678901:'+('T'.repeat(35)),
@@ -10,7 +10,7 @@ const env={PUBLIC_DOCS_QA:'1',KNOWLEDGE_ACTIVE_GENERATION:release.generation,
  USER_RATE_LIMITER:{limit:async()=>({success:true})},
  TELEGRAM_CHAT_STATE:{getByName:()=>({reservePublicQuery:async()=>true})},
  AI:{run:async name=>{if(name.includes('bge-'))return {data:[Array(384).fill(.5)]};models++;return {response:'The mock docs describe shared boost.'};}},
- VECTORIZE:{query:async()=>{if(outage)throw Error('mock_provider_error');return {matches:[{score:.9,metadata:{...source.metadata,text:source.text,generation:release.generation}}]};}}};
+ VECTORIZE:{query:async()=>{if(outage)throw Error('mock_provider_error');return {matches:[{id:source.id,score:.9,metadata:{...source.metadata,text:source.text,generation:release.generation}}]};}}};
 globalThis.fetch=async (url,request)=>{
  assert.match(url,/^https:\/\/api\.telegram\.org\/bot[^/]+\/sendMessage$/);
  outbound.push(JSON.parse(request.body));return failDelivery?Response.json({ok:false,error_code:429,description:'Too Many Requests'},{status:429}):Response.json({ok:true});

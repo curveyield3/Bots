@@ -154,6 +154,8 @@ if(!unitOnly){
   const registry=read('./knowledge/sources.json');
   const source=registry.sources.find(s=>s.source_id==='docs:boosthub/five-ways-boosthub-increases-yield'&&s.status==='CURRENT');
   assert.ok(source,'reviewed BoostHub source must be CURRENT in checked-out registry');
+  const exactChunk=release.batches.flat().find(x=>x.metadata.sourceId===source.source_id);
+  assert.ok(exactChunk);
   const {default:app}=await import('./src/index.js');
   let nextBot=100000;
   function harness(){
@@ -181,14 +183,14 @@ if(!unitOnly){
           if(state.failEmbedding)throw Error('synthetic_embedding_outage');return {data:[Array(384).fill(.2)]};}
         requireMock(name===MODEL,'unexpected AI model');state.generation++;
         requireMock(input.max_completion_tokens===280&&input.stream===false&&input.messages?.length===2,'generation request limits');
-        requireMock(input.messages[1].content.includes('Synthetic evidence for the offline reliability test.'),'retrieved evidence absent from prompt');
+        requireMock(input.messages[1].content.includes(exactChunk.text),'retrieved evidence absent from prompt');
         if(state.failGeneration)throw Error('synthetic_generation_outage');return {response:ANSWER};
       }},
       VECTORIZE:{async query(vector,options){state.retrieval++;
         requireMock(vector.length===384&&options.namespace===release.generation&&options.topK===5&&options.returnMetadata==='all','Vectorize request');
         if(state.failRetrieval)throw Error('synthetic_vectorize_outage');
-        return {matches:[{score:.8,metadata:{sourceId:source.source_id,status:source.status,version:source.version,url:source.location,
-          generation:release.generation,text:'Synthetic evidence for the offline reliability test.'}}]};
+        return {matches:[{id:exactChunk.id,score:.8,metadata:{sourceId:source.source_id,status:source.status,version:source.version,url:source.location,
+          generation:release.generation,text:exactChunk.text}}]};
       }}
     };
     async function batch(updates){
