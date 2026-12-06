@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fffdf8"><title>CurveYield Bridge</title><link rel="stylesheet" href="bridge.css"><script defer src="bridge.js"></script>
+<header><a class="brand" href="https://curveyield.com/" aria-label="CurveYield home"><span aria-hidden="true">CY</span> CurveYield</a><nav aria-label="Site"><a href="https://docs.curveyield.com/">Docs</a></nav></header>
+<main>
+<div class="eyebrow">CURVEYIELD CHAIN</div>
+<h1>Bridge</h1>
+<p class="lead">Move CYD between CurveYield Chain and Arbitrum.</p>
+<div class="mode" aria-label="Delivery mode"><button type="button" aria-pressed="true" data-mode="assisted">Assisted bridge</button><button type="button" aria-pressed="false" data-mode="direct">Direct bridge</button></div>
+<p class="summary" id="modecopy">One transaction on supported wallets. The keeper completes delivery after the bridge reaches finality.</p>
+<section aria-label="Transfer details" class="transfer">
+<div class="box"><div class="row"><label for="amount">You send</label><label for="from">Source network</label></div><div class="row values"><input id="amount" type="text" inputmode="decimal" maxlength="40" placeholder="0.00" autocomplete="off" spellcheck="false"><select id="from"><option>CurveYield Chain</option><option>Arbitrum</option></select></div><div class="asset"><span>CYD</span><span>Native bridge route</span></div></div>
+<button class="flip" type="button" aria-label="Reverse bridge direction">↓</button>
+<div class="box"><div class="row"><label for="receive">You receive</label><span>Destination network</span></div><div class="row values"><output id="receive" for="amount">0.00</output><output class="destination" id="to" for="from">Arbitrum</output></div><div class="asset"><span>CYD</span><span>Estimate before fees</span></div></div>
+</section>
+<dl class="fees" aria-label="Fees"><div><dt>Protocol fee</dt><dd id="protocol">About $0.30</dd></div><div><dt id="networklabel">Keeper gas</dt><dd id="network">Quoted before signing</dd></div></dl>
+<button class="cta" type="button" disabled>Transfers unavailable in preview</button>
+<p class="foot">Design preview only. No wallet connections, signatures, or transfers are enabled.</p>
+</main></html>

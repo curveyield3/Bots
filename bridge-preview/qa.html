@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>Bridge responsive QA</title><style>body{margin:1rem;background:#eef2f6;font:16px system-ui}section{margin-bottom:2rem;overflow:auto}iframe{display:block;border:1px solid #bcc4cc;height:700px}</style><h1>Bridge responsive QA</h1><pre id="results">Running checks…</pre><div id="screens"></div><script type="module">
+const widths=[320,375,414,768,1024,1440,1920,2560];
+const results=[];
+for(const w of widths){
+ const wrap=document.createElement('section'); const title=document.createElement('h2');title.textContent=w+' px'; wrap.append(title);
+ const fr=document.createElement('iframe');fr.title='Bridge at '+w+' pixels';fr.style.width=w+'px';wrap.append(fr);
+ fr.onload=()=>{const d=fr.contentDocument;const wide=d.documentElement.scrollWidth;const main=d.querySelector('main');const first=d.body.scrollHeight;
+ const before=d.querySelector('#to').textContent; d.querySelector('.flip').click();const after=d.querySelector('#to').textContent;d.querySelector('.flip').click();
+ d.querySelector('[data-mode=direct]').click();const direct=d.querySelector('#protocol').textContent==='No assisted fee';d.querySelector('[data-mode=assisted]').click();
+ results.push({width:w,horizontalOverflow:wide>w,mainWidth:Math.round(main.getBoundingClientRect().width),height:first,flip:before!==after,direct,previewDisabled:d.querySelector('.cta').disabled});
+ document.querySelector('#results').textContent=results.sort((a,b)=>a.width-b.width).map(x=>x.width+'px: '+(!x.horizontalOverflow&&x.flip&&x.direct&&x.previewDisabled?'PASS':'FAIL')+' · card '+x.mainWidth+'px').join('\n');};
+ fr.src='/';document.querySelector('#screens').append(wrap);
+}
+</script>

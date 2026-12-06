@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {successfulNativeFees} from './fee-trace.mjs';
+const a=n=>'0x'+n.repeat(40),h=n=>'0x'+n.repeat(64);
+const receipt={from:a('1'),to:a('2'),chainId:7333,success:true,txHash:h('3'),blockHash:h('4')};
+const fee={type:'CALL',from:a('2'),to:a('5'),input:'0x',value:'0x64'};
+const root={type:'CALL',from:a('1'),to:a('2'),input:'0xbad0',value:'0x0',calls:[fee]};
+const read=({trace=root,...patch}={})=>successfulNativeFees({receipt,trace,queriedTxHash:receipt.txHash,receiptBlockHash:receipt.blockHash,expectedChainId:7333,...patch});
+test('normalizes a successful nested value transfer',()=>assert.deepEqual(read(),[{success:true,txHash:receipt.txHash,from:a('2'),to:a('5'),data:'0x',value:'100',depth:1}]));
+test('preserves two identical matches so admission can reject ambiguity',()=>assert.equal(read({trace:{...root,calls:[fee,{...fee}]}}).length,2));
+test('drops apparently successful descendants of reverted frames',()=>assert.deepEqual(read({trace:{...root,calls:[{...fee,error:'execution reverted',calls:[{...fee}]}]}}),[]));
+test('does not infer fees from a value-bearing calldata call',()=>assert.deepEqual(read({trace:{...root,calls:[{...fee,input:'0x1234'}]}}),[]));
+test('does not prove a fee from a root-level transfer',()=>assert.deepEqual(read({trace:{...root,calls:[],input:'0x',value:'0x64'}}),[]));
+test('requires exact canonical receipt identifiers and chain',()=>{assert.equal(read({receiptBlockHash:h('7')}),null);assert.equal(read({queriedTxHash:h('7')}),null);assert.equal(read({expectedChainId:42161}),null);});
+test('rejects malformed framing rather than accepting partial results',()=>assert.equal(read({trace:{...root,calls:[fee,{...fee,value:'0xzz'}]}}),null));
+test('rejects failed ancestor and root mismatches as proof',()=>{assert.equal(read({trace:{...root,error:'execution reverted'}}),null);assert.equal(read({trace:{...root,from:a('7')}}),null);});
