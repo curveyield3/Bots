@@ -11,12 +11,17 @@ jobs:
       - name: Invoke live auto Kitesurf endpoint
         shell: bash
         run: |
-          set -o pipefail
-          curl --location --silent --show-error --max-time 150 \
+          set -u
+          code=$(curl --location --silent --show-error --max-time 150 \
+            -D /tmp/headers.txt \
+            -o /tmp/body.txt \
+            -w '%{http_code}' \
             -H 'Accept: application/json' \
-            'https://auto.jamesnexus9999.workers.dev/api/kitesurf/google-x-login' \
-            | tee /tmp/kitesurf-result.json
+            'https://auto.jamesnexus9999.workers.dev/api/kitesurf/google-x-login')
+          echo "HTTP=$code"
+          echo "--- headers ---"
+          tail -n 30 /tmp/headers.txt
+          echo "--- body ---"
+          head -c 6000 /tmp/body.txt
           echo
-          python -m json.tool /tmp/kitesurf-result.json || true
-
-# run: access-bypass-1
+# prepared for propagation retry
