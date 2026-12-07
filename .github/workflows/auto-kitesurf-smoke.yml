@@ -8,21 +8,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Invoke exact Kitesurf script
+      - name: Invoke staged Kitesurf login
         shell: bash
         run: |
           set -u
-          payload='{"code":"async ({ send }) => { await send(\"Page.navigate\", { url: \"https://example.com\" }); return \"ok\"; }","library":"cdp","browser":"kitesurf","timeout":30000}'
           code=$(curl --location --silent --show-error --max-time 60 \
             -D /tmp/headers.txt \
             -o /tmp/body.txt \
             -w '%{http_code}' \
             -H 'Accept: application/json' \
-            -H 'Content-Type: application/json' \
-            --data "$payload" \
-            'https://auto.jamesnexus9999.workers.dev/api/run')
+            'https://auto.jamesnexus9999.workers.dev/api/kitesurf/google-x-login')
           echo "HTTP=$code"
-          echo "--- headers ---"
           tail -n 30 /tmp/headers.txt
           echo "--- body ---"
           cat /tmp/body.txt
