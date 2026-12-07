@@ -12,7 +12,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          curl --silent --show-error --max-time 150 \
+          curl --location --silent --show-error --max-time 150 \
             -H 'Accept: application/json' \
             'https://auto.jamesnexus9999.workers.dev/api/kitesurf/google-x-login' \
             | tee /tmp/kitesurf-result.json
