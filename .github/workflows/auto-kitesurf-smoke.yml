@@ -14,7 +14,8 @@ jobs:
           set -u
           code=$(curl --location --silent --show-error --max-time 90 \
             -D /tmp/headers.txt -o /tmp/body.txt -w '%{http_code}' \
-            -H 'Accept: application/json' \
+            -H 'Accept: application/json' -H 'Content-Type: application/json' \
+            --data '{}' \
             'https://auto.jamesnexus9999.workers.dev/api/kitesurf/google-x-login')
           echo "HTTP=$code"
           grep -iE '^(x-browser-ms-used|cf-browser-script-library|content-type):' /tmp/headers.txt || true
