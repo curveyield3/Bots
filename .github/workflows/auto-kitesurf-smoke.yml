@@ -8,28 +8,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Verify non-Runtime CDP on Google
+      - name: Verify AX focus and typing on Google
         shell: bash
         run: |
           set -u
-          endpoint='https://auto.jamesnexus9999.workers.dev/api/run'
-          run_case() {
-            name="$1"
-            payload="$2"
-            echo "=== $name ==="
-            code=$(curl --location --silent --show-error --max-time 60 \
-              -D "/tmp/$name.headers" \
-              -o "/tmp/$name.body" \
-              -w '%{http_code}' \
-              -H 'Accept: application/json' \
-              -H 'Content-Type: application/json' \
-              --data "$payload" \
-              "$endpoint")
-            echo "HTTP=$code"
-            grep -iE '^(x-browser-ms-used|cf-browser-script-library|content-type):' "/tmp/$name.headers" || true
-            cat "/tmp/$name.body"
-            echo
-          }
-          run_case dom_doc '{"code":"async ({ send }) => { await send(\"Page.navigate\",{url:\"https://accounts.google.com/ServiceLogin?service=mail&continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F%23inbox\"}); const d=await send(\"DOM.getDocument\",{depth:1,pierce:true}); return {nodeId:d.root.nodeId,nodeName:d.root.nodeName,childNodeCount:d.root.childNodeCount}; }","library":"cdp","browser":"kitesurf","timeout":30000}'
-          run_case dom_query '{"code":"async ({ send }) => { await send(\"Page.navigate\",{url:\"https://accounts.google.com/ServiceLogin?service=mail&continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F%23inbox\"}); const d=await send(\"DOM.getDocument\",{depth:2,pierce:true}); const q=await send(\"DOM.querySelector\",{nodeId:d.root.nodeId,selector:\"input#identifierId,input[name=identifier],input[type=email]\"}); return {inputNodeId:q.nodeId||0}; }","library":"cdp","browser":"kitesurf","timeout":30000}'
-          run_case ax_tree '{"code":"async ({ send }) => { await send(\"Page.navigate\",{url:\"https://accounts.google.com/ServiceLogin?service=mail&continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F%23inbox\"}); const a=await send(\"Accessibility.getFullAXTree\",{}); const out=[]; for(const n of (a.nodes||[]).slice(0,60)){out.push({role:n.role&&n.role.value,name:n.name&&n.name.value});} return out; }","library":"cdp","browser":"kitesurf","timeout":30000}'
+          payload='{"code":"async ({ send }) => { await send(\"Page.navigate\",{url:\"https://accounts.google.com/ServiceLogin?service=mail&continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F%23inbox\"}); const a=await send(\"Accessibility.getFullAXTree\",{}); let box=null; for(const n of (a.nodes||[])){if(n.role&&n.role.value===\"textbox\"&&n.name&&n.name.value===\"Email or phone\"){box=n;break;}} if(!box)return {ok:false,status:\"textbox_not_found\"}; await send(\"DOM.focus\",{backendNodeId:box.backendDOMNodeId}); await send(\"Input.insertText\",{text:\"dummy@example.com\"}); const b=await send(\"Accessibility.getFullAXTree\",{}); let after=null; for(const n of (b.nodes||[])){if(n.role&&n.role.value===\"textbox\"&&n.name&&n.name.value===\"Email or phone\"){after=n;break;}} return {ok:true,status:\"typed\",backendDOMNodeId:box.backendDOMNodeId,value:after&&after.value&&after.value.value}; }","library":"cdp","browser":"kitesurf","timeout":30000}'
+          code=$(curl --location --silent --show-error --max-time 60 \
+            -D /tmp/headers.txt -o /tmp/body.txt -w '%{http_code}' \
+            -H 'Accept: application/json' -H 'Content-Type: application/json' \
+            --data "$payload" \
+            'https://auto.jamesnexus9999.workers.dev/api/run')
+          echo "HTTP=$code"
+          grep -iE '^(x-browser-ms-used|cf-browser-script-library|content-type):' /tmp/headers.txt || true
+          cat /tmp/body.txt
+          echo
