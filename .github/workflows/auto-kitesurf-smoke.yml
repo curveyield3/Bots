@@ -8,16 +8,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Capture stable Google login URL
+      - name: Invoke live Kitesurf Gmail login
         shell: bash
         run: |
           set -u
-          payload='{"code":"async ({ send }) => { await send(\"Page.navigate\",{url:\"https://accounts.google.com/ServiceLogin?service=mail&continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F%23inbox\"}); const h=await send(\"Page.getNavigationHistory\",{}); return {currentIndex:h.currentIndex,entries:(h.entries||[]).slice(-5)}; }","library":"cdp","browser":"kitesurf","timeout":30000}'
-          code=$(curl --location --silent --show-error --max-time 60 \
+          code=$(curl --location --silent --show-error --max-time 90 \
             -D /tmp/headers.txt -o /tmp/body.txt -w '%{http_code}' \
-            -H 'Accept: application/json' -H 'Content-Type: application/json' \
-            --data "$payload" \
-            'https://auto.jamesnexus9999.workers.dev/api/run')
+            -H 'Accept: application/json' \
+            'https://auto.jamesnexus9999.workers.dev/api/kitesurf/google-x-login')
           echo "HTTP=$code"
           grep -iE '^(x-browser-ms-used|cf-browser-script-library|content-type):' /tmp/headers.txt || true
           cat /tmp/body.txt
