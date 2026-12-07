@@ -21,3 +21,5 @@ jobs:
           grep -iE '^(x-browser-ms-used|cf-browser-script-library|content-type):' /tmp/headers.txt || true
           cat /tmp/body.txt
           echo
+
+# v32-stage-diagnostic
