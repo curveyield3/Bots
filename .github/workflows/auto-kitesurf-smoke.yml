@@ -8,16 +8,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Verify AX focus and typing on Google
+      - name: Invoke live Kitesurf Gmail login
         shell: bash
         run: |
           set -u
-          payload='{"code":"async ({ send }) => { await send(\"Page.navigate\",{url:\"https://accounts.google.com/ServiceLogin?service=mail&continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F%23inbox\"}); const a=await send(\"Accessibility.getFullAXTree\",{}); let box=null; for(const n of (a.nodes||[])){if(n.role&&n.role.value===\"textbox\"&&n.name&&n.name.value===\"Email or phone\"){box=n;break;}} if(!box)return {ok:false,status:\"textbox_not_found\"}; await send(\"DOM.focus\",{backendNodeId:box.backendDOMNodeId}); await send(\"Input.insertText\",{text:\"dummy@example.com\"}); const b=await send(\"Accessibility.getFullAXTree\",{}); let after=null; for(const n of (b.nodes||[])){if(n.role&&n.role.value===\"textbox\"&&n.name&&n.name.value===\"Email or phone\"){after=n;break;}} return {ok:true,status:\"typed\",backendDOMNodeId:box.backendDOMNodeId,value:after&&after.value&&after.value.value}; }","library":"cdp","browser":"kitesurf","timeout":30000}'
-          code=$(curl --location --silent --show-error --max-time 60 \
+          code=$(curl --location --silent --show-error --max-time 90 \
             -D /tmp/headers.txt -o /tmp/body.txt -w '%{http_code}' \
-            -H 'Accept: application/json' -H 'Content-Type: application/json' \
-            --data "$payload" \
-            'https://auto.jamesnexus9999.workers.dev/api/run')
+            -H 'Accept: application/json' \
+            'https://auto.jamesnexus9999.workers.dev/api/kitesurf/google-x-login')
           echo "HTTP=$code"
           grep -iE '^(x-browser-ms-used|cf-browser-script-library|content-type):' /tmp/headers.txt || true
           cat /tmp/body.txt
