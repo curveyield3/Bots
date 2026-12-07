@@ -8,14 +8,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Invoke live Kitesurf Gmail login
+      - name: Stabilize Google Kitesurf target
         shell: bash
         run: |
           set -u
-          code=$(curl --location --silent --show-error --max-time 90 \
+          payload='{"code":"async ({ send }) => { await send(\"Page.navigate\",{url:\"https://accounts.google.com/ServiceLogin?service=mail&continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F%23inbox\"}); const h=await send(\"Page.getNavigationHistory\",{}); const e=h.entries&&h.entries[h.currentIndex]; const u=e&&e.url; if(!u)return {ok:false,status:\"no_final_url\"}; await send(\"Page.navigate\",{url:u}); const a=await send(\"Accessibility.getFullAXTree\",{}); let found=false; for(const n of (a.nodes||[])){if(n.role&&n.role.value===\"textbox\"&&n.name&&n.name.value===\"Email or phone\"){found=true;break;}} return {ok:true,status:\"stabilized\",url:u,textboxFound:found}; }","library":"cdp","browser":"kitesurf","timeout":30000}'
+          code=$(curl --location --silent --show-error --max-time 60 \
             -D /tmp/headers.txt -o /tmp/body.txt -w '%{http_code}' \
-            -H 'Accept: application/json' \
-            'https://auto.jamesnexus9999.workers.dev/api/kitesurf/google-x-login')
+            -H 'Accept: application/json' -H 'Content-Type: application/json' \
+            --data "$payload" \
+            'https://auto.jamesnexus9999.workers.dev/api/run')
           echo "HTTP=$code"
           grep -iE '^(x-browser-ms-used|cf-browser-script-library|content-type):' /tmp/headers.txt || true
           cat /tmp/body.txt
