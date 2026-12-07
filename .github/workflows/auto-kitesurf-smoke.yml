@@ -8,18 +8,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Invoke staged Kitesurf login
+      - name: Isolate Kitesurf Google behavior
         shell: bash
         run: |
           set -u
-          code=$(curl --location --silent --show-error --max-time 60 \
-            -D /tmp/headers.txt \
-            -o /tmp/body.txt \
-            -w '%{http_code}' \
-            -H 'Accept: application/json' \
-            'https://auto.jamesnexus9999.workers.dev/api/kitesurf/google-x-login')
-          echo "HTTP=$code"
-          tail -n 30 /tmp/headers.txt
-          echo "--- body ---"
-          cat /tmp/body.txt
-          echo
+          endpoint='https://auto.jamesnexus9999.workers.dev/api/run'
+          run_case() {
+            name="$1"
+            payload="$2"
+            echo "=== $name ==="
+            code=$(curl --location --silent --show-error --max-time 60 \
+              -D "/tmp/$name.headers" \
+              -o "/tmp/$name.body" \
+              -w '%{http_code}' \
+              -H 'Accept: application/json' \
+              -H 'Content-Type: application/json' \
+              --data "$payload" \
+              "$endpoint")
+            echo "HTTP=$code"
+            grep -iE '^(x-browser-ms-used|cf-browser-script-library|content-type):' "/tmp/$name.headers" || true
+            cat "/tmp/$name.body"
+            echo
+          }
+          run_case nav_only '{"code":"async ({ send }) => { await send(\"Page.navigate\", { url: \"https://accounts.google.com/ServiceLogin?service=mail&continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F%23inbox\" }); return \"nav-ok\"; }","library":"cdp","browser":"kitesurf","timeout":30000}'
+          run_case nav_eval '{"code":"async ({ send }) => { await send(\"Page.navigate\", { url: \"https://accounts.google.com/ServiceLogin?service=mail&continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F%23inbox\" }); const r=await send(\"Runtime.evaluate\",{expression:\"location.href\",returnByValue:true}); return r.result&&r.result.value; }","library":"cdp","browser":"kitesurf","timeout":30000}'
+          run_case google_eval '{"code":"async ({ send }) => { await send(\"Page.navigate\", { url: \"https://www.google.com/\" }); const r=await send(\"Runtime.evaluate\",{expression:\"location.href\",returnByValue:true}); return r.result&&r.result.value; }","library":"cdp","browser":"kitesurf","timeout":30000}'
